@@ -1,0 +1,1951 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Colour Theory Analyser</title>
+<style>
+  /* UI chrome is strictly neutral grey so it never biases colour judgement */
+  :root{
+    --bg:#1a1a1a; --panel:#232323; --panel2:#2b2b2b; --line:#383838;
+    --text:#e2e2e2; --dim:#9a9a9a; --faint:#6a6a6a; --hi:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{height:48px;display:flex;align-items:center;gap:8px;padding:0 12px;
+    border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:nowrap;overflow-x:auto}
+  header h1{font-size:14px;font-weight:600;margin:0 12px 0 0;white-space:nowrap;letter-spacing:.02em}
+  button,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);
+    border-radius:5px;padding:5px 10px;font:inherit;cursor:pointer;white-space:nowrap}
+  button:hover,select:hover{border-color:#555}
+  button.on{background:#e2e2e2;color:#111;border-color:#e2e2e2}
+  button:disabled{opacity:.4;cursor:default}
+  .sep{width:1px;height:24px;background:var(--line);margin:0 4px;flex:none}
+  label.inline{display:flex;align-items:center;gap:6px;color:var(--dim);white-space:nowrap}
+  main{display:grid;grid-template-columns:1fr 400px;height:calc(100% - 48px)}
+  .viewer{display:flex;flex-direction:column;min-width:0;min-height:0}
+  .stage{flex:1;position:relative;min-height:0;background:#111}
+  #stage{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+  #hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    text-align:center;color:var(--dim);pointer-events:none;padding:24px}
+  #hint b{color:var(--text)}
+  .viewbar{display:flex;gap:6px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);
+    background:var(--panel);flex-wrap:wrap}
+  .viewbar .grow{flex:1}
+  #status{color:var(--dim);font-variant-numeric:tabular-nums}
+  aside{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:14px}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
+  .card h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:0 0 10px;font-weight:600}
+  .overall{display:flex;align-items:center;gap:14px}
+  .grade{font-size:44px;font-weight:700;line-height:1;width:64px;text-align:center}
+  .overall .num{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+  .overall .sub{color:var(--dim)}
+  #hist{width:100%;height:40px;display:block;margin-top:10px}
+  .metric{padding:8px 0;border-top:1px solid var(--line)}
+  .metric:first-of-type{border-top:0;padding-top:0}
+  .mrow{display:flex;align-items:baseline;gap:8px}
+  .mname{flex:1;font-weight:500}
+  .mval{color:var(--dim);font-size:12px}
+  .mscore{width:30px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+  .bar{height:4px;background:#3a3a3a;border-radius:2px;margin:5px 0 4px;overflow:hidden}
+  .bar i{display:block;height:100%;background:#d8d8d8}
+  .mnote{color:var(--dim);font-size:12px}
+  .metric.off{opacity:.45}
+  .card h2.hrow{display:flex;align-items:center;gap:6px}
+  .card h2 .grow{flex:1}
+  button.mini{padding:1px 8px;font-size:11px;text-transform:none;letter-spacing:0;font-weight:500}
+  #metrics.help .metric{cursor:help;margin:0 -6px;padding-left:6px;padding-right:6px;border-radius:4px}
+  #metrics.help .metric.hover{background:var(--panel)}
+  #helpPop{position:fixed;z-index:20;max-height:calc(100vh - 16px);overflow-y:auto;background:#262626;border:1px solid #4a4a4a;
+    border-radius:8px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.5);font-size:12.5px;line-height:1.5;pointer-events:none}
+  #helpPop h3{margin:0 0 6px;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+  #helpPop h3 span{color:var(--dim);font-weight:500;font-variant-numeric:tabular-nums}
+  #helpPop h4{margin:10px 0 2px;font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);font-weight:600}
+  #helpPop p{margin:0}
+  #helpPop ul{margin:0;padding-left:16px}
+  #helpPop li{margin-bottom:2px}
+  #helpPop .w{margin-top:10px;color:var(--dim)}
+  .tips li{margin-bottom:6px}
+  .tips{margin:0;padding-left:18px}
+  .swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px}
+  .sw{border-radius:5px;overflow:hidden;border:1px solid var(--line);cursor:pointer;background:var(--panel)}
+  .sw .chip{height:38px}
+  .sw .lab{padding:4px 6px;font-size:11px;font-variant-numeric:tabular-nums}
+  .sw .lab span{color:var(--dim);float:right}
+  .sw .role{color:var(--faint);font-size:10px;text-transform:uppercase;letter-spacing:.05em;margin-top:1px}
+  .sw.hl{border:2px solid #fff}
+  .sw.hl .role{color:var(--hi)}
+  #highlights{margin-bottom:10px}
+  .hlrow{display:flex;gap:6px;align-items:baseline;padding:4px 0;cursor:pointer;border-radius:4px}
+  .hlrow:hover{background:var(--panel)}
+  .hlrow .hexchip{align-self:center}
+  .wheelwrap{display:flex;justify-content:center}
+  #wheel{width:260px;height:260px}
+  #lhist{width:100%;height:60px;display:block}
+  .legend{color:var(--dim);font-size:12px;margin-top:6px}
+  .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#e2e2e2;color:#111;
+    padding:6px 12px;border-radius:5px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+  .airow{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+  .airow input[type=text],.airow input[type=password]{flex:1;min-width:120px;background:var(--panel);color:var(--text);
+    border:1px solid var(--line);border-radius:5px;padding:6px 8px;font:inherit}
+  .airow .grow{flex:1}
+  #keyBox{border-top:1px solid var(--line);padding-top:8px;margin-bottom:8px}
+  .aiout{font-size:13px;line-height:1.5}
+  .aiout:empty{display:none}
+  .aiout h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:12px 0 4px}
+  .aiout h3:first-child{margin-top:4px}
+  .aiout p{margin:0 0 8px}
+  .aiout ul,.aiout ol{margin:0 0 8px;padding-left:18px}
+  .aiout li{margin-bottom:4px}
+  .aiout code{background:var(--panel);padding:0 4px;border-radius:3px}
+  .hexbox{display:inline-block;padding:0 5px;border-radius:3px;border:1px solid rgba(255,255,255,.25);font-size:.92em;
+    font-family:ui-monospace,Consolas,monospace;line-height:1.35;vertical-align:baseline;white-space:nowrap;cursor:crosshair}
+  .hexbox:hover{outline:2px solid #fff;outline-offset:1px}
+  .hexbox.none{cursor:default}
+  .hexbox.none:hover{outline:1px dashed #888}
+  .hexchip{display:inline-block;width:10px;height:10px;border-radius:2px;border:1px solid #666;margin:0 3px 0 1px;vertical-align:-1px}
+  #timeline{border-top:1px solid var(--line);background:var(--panel);padding:8px 12px 10px}
+  .tlbar{display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap}
+  .tlbar .grow{flex:1}
+  .mono{font-variant-numeric:tabular-nums}
+  .dim{color:var(--dim)}
+  #tl{width:100%;height:110px;display:block;border-radius:4px;cursor:pointer;touch-action:none}
+  #tlSummary{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--dim)}
+  #tlSummary b{color:var(--text);font-weight:600}
+  #tlSummary .strip{width:160px;margin:0;height:14px}
+  #tlSummary button{padding:2px 8px;font-size:12px}
+  .refhead{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  #refThumb{width:120px;height:68px;object-fit:contain;background:#111;border:1px solid var(--line);border-radius:4px}
+  .refhead .num{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+  .refhead .sub{color:var(--dim)}
+  .strip{display:flex;height:22px;border-radius:4px;overflow:hidden;border:1px solid var(--line);margin:2px 0 8px}
+  .strip div{cursor:pointer;min-width:2px}
+  #refCard.drop{outline:2px dashed #aaa;outline-offset:-4px}
+  .aierr{color:var(--text);border-left:3px solid #888;padding-left:8px}
+  @media (max-width:900px){
+    main{grid-template-columns:1fr;height:auto}
+    .stage{height:60vh;flex:none}
+    aside{border-left:0;border-top:1px solid var(--line)}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Colour Theory Analyser</h1>
+  <button id="btnOpen" title="Open an image or a video clip (MP4 / WebM / H.264 MOV)">Open image / video</button>
+  <button id="btnCapture" title="Live-capture a window or screen (pick the Notch / After Effects window)">Capture window…</button>
+  <button id="btnStop" disabled>Stop capture</button>
+  <div class="sep"></div>
+  <label class="inline">Update
+    <select id="rate">
+      <option value="0.5">every 2 s</option>
+      <option value="1">1 / s</option>
+      <option value="2" selected>2 / s</option>
+      <option value="5">5 / s</option>
+    </select>
+  </label>
+  <button id="btnFreeze" title="Pause live analysis (Space)">Freeze</button>
+  <div class="sep"></div>
+  <label class="inline">Intent
+    <select id="preset"></select>
+  </label>
+  <label class="inline" title="Treat near-black (LED off, void, letterbox) as the canvas, not as a colour in the design. It still counts as the darkest value. On by default for Dark stage / LED.">
+    <input type="checkbox" id="blackCanvas"> Black = canvas
+  </label>
+  <input type="file" id="file" accept="image/*,video/*,.mov,.mp4,.webm,.m4v" hidden>
+</header>
+<main>
+  <section class="viewer">
+    <div class="stage">
+      <canvas id="stage"></canvas>
+      <div id="hint"><div><b>Drop an image or a video clip, paste an image (Ctrl+V), or capture a window.</b><br><br>
+        Drag on the picture to analyse just one area, such as the Notch viewport or the AE comp panel.<br>
+        Double-click or press R to reset to the full frame.</div></div>
+    </div>
+    <div id="timeline" hidden>
+      <div class="tlbar">
+        <button id="btnPlay">Play</button>
+        <span id="tlTime" class="mono">0:00.0 / 0:00.0</span>
+        <span id="tlHover" class="mono dim"></span>
+        <span class="grow"></span>
+        <label class="inline">Samples
+          <select id="tlSamples"><option value="100">100</option><option value="200" selected>200</option><option value="400">400</option></select>
+        </label>
+        <button id="btnScan" title="Step through the whole clip and score each sample">Scan clip</button>
+        <button id="btnScanStop" hidden>Stop scan</button>
+        <button id="btnCSV" disabled title="Download the per-sample scores as a spreadsheet">Export CSV</button>
+      </div>
+      <canvas id="tl"></canvas>
+      <div id="tlSummary"></div>
+    </div>
+    <div class="viewbar" id="views">
+      <button data-view="source" class="on">Source</button>
+      <button data-view="grey" title="Greyscale using perceptual lightness: does it still read?">Greyscale</button>
+      <button data-view="palette" title="Every pixel snapped to the extracted palette">Palette map</button>
+      <button data-view="highlights" title="Only the highlight colours in full colour; everything else dimmed">Highlights</button>
+      <button data-view="protan">Protan</button>
+      <button data-view="deutan">Deutan</button>
+      <button data-view="tritan">Tritan</button>
+      <button data-view="compare" title="Your frame next to the reference">Compare</button>
+      <span class="grow"></span>
+      <span id="status">No source</span>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <h2>Overall</h2>
+      <div class="overall">
+        <div class="grade" id="grade">–</div>
+        <div><div class="num" id="overall">–</div><div class="sub" id="overallSub">Waiting for an image</div></div>
+      </div>
+      <canvas id="hist"></canvas>
+    </div>
+    <div class="card"><h2>Biggest wins</h2><ul class="tips" id="tips"><li class="mnote">—</li></ul></div>
+    <div class="card" id="refCard">
+      <h2>Reference match</h2>
+      <div id="refEmpty" class="mnote" style="margin-bottom:8px">Load a reference frame, a grade you like, or a mood-board image to see how close you are to its look. You can also drop an image onto this panel.</div>
+      <div class="airow">
+        <button id="btnRefOpen">Load reference</button>
+        <button id="btnRefPaste">Paste</button>
+        <button id="btnRefFrame" title="Use the current frame or selected area as the reference">Use this frame</button>
+        <span class="grow"></span>
+        <button id="btnRefClear" hidden>Clear</button>
+      </div>
+      <div id="refBody" hidden>
+        <div class="refhead">
+          <img id="refThumb" alt="Reference image">
+          <div><div class="num" id="refScore">–</div><div class="sub">match with reference</div></div>
+        </div>
+        <div class="mnote">Reference palette</div><div class="strip" id="refStrip"></div>
+        <div class="mnote">Your palette</div><div class="strip" id="curStrip"></div>
+        <div id="refMetrics" style="margin-top:10px"></div>
+        <h2 style="margin-top:12px">To get closer</h2>
+        <ul class="tips" id="refTips"></ul>
+      </div>
+      <input type="file" id="refFile" accept="image/*" hidden>
+    </div>
+    <div class="card" id="aiCard">
+      <h2>AI critique (Claude)</h2>
+      <div class="airow"><input type="text" id="aiNote" placeholder="Optional context: brand, mood, venue, what it's for…"></div>
+      <div class="airow">
+        <select id="aiEffort" title="How hard Claude thinks. Deeper is slower and costs a little more.">
+          <option value="low">Quick</option><option value="medium" selected>Standard</option><option value="high">Thorough</option>
+        </select>
+        <button id="btnAI">Critique this frame</button>
+        <button id="btnAIStop" hidden>Stop</button>
+        <span class="grow"></span>
+        <button id="btnKey" title="Set your Anthropic API key">API key</button>
+      </div>
+      <div class="airow" title="Paste both into the Claude app or claude.ai. Your subscription covers it and no API key is needed.">
+        <span class="mnote">No key? Use your Claude subscription:</span>
+        <button id="btnCopyFrame">1 · Copy frame</button>
+        <button id="btnCopyPrompt">2 · Copy prompt</button>
+        <button id="btnCopyRef" hidden title="Optional: paste the reference as a second image">+ Copy reference</button>
+      </div>
+      <div id="keyBox" hidden>
+        <div class="airow"><input type="password" id="aiKey" placeholder="sk-ant-…" autocomplete="off"><button id="btnKeySave">Save</button></div>
+        <div class="airow"><label class="inline"><input type="checkbox" id="aiRemember" checked> Remember on this computer</label>
+          <span class="grow"></span><button id="btnKeyClear">Forget key</button></div>
+        <div class="mnote">Your key goes only to api.anthropic.com. If "Remember" is ticked, it's saved in this browser's local storage, so use a key you can revoke. Each critique costs roughly 2–5¢.</div>
+      </div>
+      <div id="aiOut" class="aiout"></div>
+      <div id="aiMeta" class="mnote"></div>
+    </div>
+    <div class="card"><h2 class="hrow">Checks <span class="grow"></span><button id="btnHelp" class="mini" title="When on, hover a check for a full explanation with this frame's colours">? Help</button></h2>
+      <div id="helpHint" class="mnote" hidden style="margin:-4px 0 8px">Hover a check for details.</div><div id="metrics"></div></div>
+    <div class="card"><h2>Palette <span style="text-transform:none;letter-spacing:0;font-weight:400">(hover to locate · click to copy hex)</span></h2><div id="highlights"></div><div class="swatches" id="swatches"></div></div>
+    <div class="card"><h2>Hue wheel (OKLCH)</h2>
+      <div class="wheelwrap"><canvas id="wheel"></canvas></div>
+      <div class="legend" id="wheelLegend">Bars show how much saturated colour sits at each hue. White wedges show the closest harmony template. Dots are palette colours: further out means more saturated, bigger means more area.</div>
+    </div>
+    <div class="card"><h2>Lightness distribution</h2><canvas id="lhist"></canvas>
+      <div class="legend" id="lLegend"></div></div>
+  </aside>
+</main>
+<video id="vid" muted playsinline style="display:none"></video>
+<div class="toast" id="toast"></div>
+<div id="helpPop" hidden></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, v));
+
+/* ---------------- colour maths (sRGB <-> OKLab) ---------------- */
+const LIN = new Float32Array(256);
+for (let i = 0; i < 256; i++) { const c = i / 255; LIN[i] = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+function linToOklab(r, g, b, out, o) {
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  out[o]     = 0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s;
+  out[o + 1] = 1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s;
+  out[o + 2] = 0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s;
+}
+function oklabToLin(L, a, b) {
+  const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
+  const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
+  const s_ = L - 0.0894841775 * a - 1.2914855480 * b;
+  const l = l_ * l_ * l_, m = m_ * m_ * m_, s = s_ * s_ * s_;
+  return [ 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+          -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+          -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s];
+}
+function linTo8(v) {
+  if (!(v > 0)) return 0; if (v >= 1) return 255;
+  return Math.round((v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055) * 255);
+}
+const hex2 = v => v.toString(16).padStart(2, '0');
+function labToHex(L, a, b) { return '#' + oklabToLin(L, a, b).map(v => hex2(linTo8(v))).join(''); }
+const dLab = (p, q) => Math.hypot(p.L - q.L, p.a - q.a, p.b - q.b);
+const hueOf = (a, b) => { let h = Math.atan2(b, a) * 180 / Math.PI; return h < 0 ? h + 360 : h; };
+const angDiff = (x, y) => Math.abs((((x - y) % 360) + 540) % 360 - 180);
+
+/* Colour-vision-deficiency simulation, Machado et al. 2009 (severity 1.0), linear RGB */
+const CVD = {
+  protan: [0.152286, 1.052583, -0.204868, 0.114503, 0.786281, 0.099216, -0.003882, -0.048116, 1.051998],
+  deutan: [0.367322, 0.860646, -0.227968, 0.280085, 0.672501, 0.047413, -0.011820, 0.042940, 0.968881],
+  tritan: [1.255528, -0.076749, -0.178779, -0.078411, 0.930809, 0.147602, 0.004733, 0.691367, 0.303900],
+};
+
+/* ---------------- intents / presets ---------------- */
+const PRESETS = {
+  still:     { name: 'Still / poster / key art', ratios: [0.6, 0.3, 0.1], hiTarget: 0.25,
+               w: { harmony: 25, dominance: 15, value: 20, saturation: 10, temperature: 5, clash: 10, cvd: 10, clipping: 5 } },
+  stage:     { name: 'Dark stage / LED (Notch)', ratios: [0.6, 0.3, 0.1], hiTarget: 0.35, blackCanvas: true,
+               w: { harmony: 25, dominance: 10, value: 15, saturation: 10, temperature: 5, clash: 15, cvd: 5, clipping: 15 } },
+  cinematic: { name: 'Cinematic grade', ratios: [0.6, 0.3, 0.1], hiTarget: 0.12,
+               w: { harmony: 25, dominance: 15, value: 25, saturation: 10, temperature: 15, clash: 5, cvd: 0, clipping: 5 } },
+  broadcast: { name: 'Broadcast / accessible', ratios: [0.6, 0.3, 0.1], hiTarget: 0.25,
+               w: { harmony: 15, dominance: 10, value: 25, saturation: 10, temperature: 0, clash: 15, cvd: 20, clipping: 5 } },
+};
+const METRIC_NAMES = {
+  harmony: 'Hue harmony', dominance: 'Dominance (60·30·10)', value: 'Value structure',
+  saturation: 'Saturation discipline', temperature: 'Temperature balance', clash: 'Vibration clashes',
+  cvd: 'Colour-blind safety', clipping: 'Clipping (render)',
+};
+
+/* Harmony templates (Cohen-Or et al. 2006, plus triad). c = centre offset, w = sector width (deg), pen = complexity penalty (deg) */
+const TEMPLATES = [
+  { id: 'i', name: 'Monochromatic', pen: 0,   s: [{ c: 0, w: 18 }] },
+  { id: 'I', name: 'Complementary', pen: 0.5, s: [{ c: 0, w: 18 }, { c: 180, w: 18 }] },
+  { id: 'V', name: 'Analogous',     pen: 1.5, s: [{ c: 0, w: 93.6 }] },
+  { id: 'L', name: 'Right-angle',   pen: 1.5, s: [{ c: 0, w: 18 }, { c: 90, w: 79.2 }] },
+  { id: 'Tri', name: 'Triadic',     pen: 2,   s: [{ c: 0, w: 30 }, { c: 120, w: 30 }, { c: 240, w: 30 }] },
+  { id: 'Y', name: 'Analogous + complement', pen: 2.5, s: [{ c: 0, w: 93.6 }, { c: 180, w: 18 }] },
+  { id: 'X', name: 'Double complementary', pen: 5, s: [{ c: 0, w: 93.6 }, { c: 180, w: 93.6 }] },
+  { id: 'T', name: 'Half-wheel (warm/cool)', pen: 6, s: [{ c: 0, w: 180 }] },
+];
+
+/* ---------------- state ---------------- */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('cta.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('cta.' + k, JSON.stringify(v)); } catch {} },
+};
+const state = {
+  src: null, srcW: 0, srcH: 0, live: false, stream: null, frozen: false,
+  region: store.get('region', null), view: 'source', preset: store.get('preset', 'still'),
+  rate: 2, centroids: null, res: null, smooth: null, history: [], timer: null, drag: null,
+  ref: null, matchHistory: [], matchSmooth: null, pasteRef: false,
+};
+if (!PRESETS[state.preset]) state.preset = 'still';
+
+/* ---------------- grabbing pixels ---------------- */
+const gcan = document.createElement('canvas');
+const gctx = gcan.getContext('2d', { willReadFrequently: true });
+function regionPx() {
+  const r = state.region || { x: 0, y: 0, w: 1, h: 1 };
+  return { sx: r.x * state.srcW, sy: r.y * state.srcH, sw: Math.max(1, r.w * state.srcW), sh: Math.max(1, r.h * state.srcH) };
+}
+function grab(maxDim) {
+  const { sx, sy, sw, sh } = regionPx();
+  return sample(state.src, sx, sy, sw, sh, maxDim);
+}
+function sample(el, sx, sy, sw, sh, maxDim) {
+  const s = Math.min(1, maxDim / Math.max(sw, sh));
+  const w = Math.max(1, Math.round(sw * s)), h = Math.max(1, Math.round(sh * s));
+  gcan.width = w; gcan.height = h;
+  gctx.imageSmoothingEnabled = true; gctx.imageSmoothingQuality = 'high';
+  gctx.drawImage(el, sx, sy, sw, sh, 0, 0, w, h);
+  return { w, h, data: gctx.getImageData(0, 0, w, h).data };
+}
+
+/* ---------------- k-means in OKLab ---------------- */
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function kmeans(lab, n, k, init, iters) {
+  const rng = mulberry32(1234);
+  let C;
+  if (init && init.length === k * 3) C = Float32Array.from(init);
+  else {
+    C = new Float32Array(k * 3);
+    const S = Math.min(n, 4000), idx = new Uint32Array(S);
+    for (let i = 0; i < S; i++) idx[i] = Math.floor(i * n / S);
+    const p0 = idx[Math.floor(rng() * S)] * 3; C[0] = lab[p0]; C[1] = lab[p0 + 1]; C[2] = lab[p0 + 2];
+    const dmin = new Float32Array(S).fill(1e9);
+    for (let c = 1; c < k; c++) {
+      let sum = 0; const q = (c - 1) * 3;
+      for (let s = 0; s < S; s++) {
+        const p = idx[s] * 3, dx = lab[p] - C[q], dy = lab[p + 1] - C[q + 1], dz = lab[p + 2] - C[q + 2];
+        const d = dx * dx + dy * dy + dz * dz; if (d < dmin[s]) dmin[s] = d; sum += dmin[s];
+      }
+      let t = rng() * sum, pick = idx[S - 1];
+      for (let s = 0; s < S; s++) { t -= dmin[s]; if (t <= 0) { pick = idx[s]; break; } }
+      C[c * 3] = lab[pick * 3]; C[c * 3 + 1] = lab[pick * 3 + 1]; C[c * 3 + 2] = lab[pick * 3 + 2];
+    }
+  }
+  const labels = new Uint8Array(n), sums = new Float64Array(k * 3), cnt = new Uint32Array(k);
+  for (let it = 0; it < iters; it++) {
+    sums.fill(0); cnt.fill(0); let far = 0, farD = -1;
+    for (let i = 0; i < n; i++) {
+      const p = i * 3; let best = 0, bd = 1e9;
+      for (let c = 0; c < k; c++) {
+        const q = c * 3, dx = lab[p] - C[q], dy = lab[p + 1] - C[q + 1], dz = lab[p + 2] - C[q + 2];
+        const d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = c; }
+      }
+      labels[i] = best; cnt[best]++;
+      sums[best * 3] += lab[p]; sums[best * 3 + 1] += lab[p + 1]; sums[best * 3 + 2] += lab[p + 2];
+      if (bd > farD) { farD = bd; far = i; }
+    }
+    for (let c = 0; c < k; c++) {
+      const q = c * 3;
+      if (cnt[c]) { C[q] = sums[q] / cnt[c]; C[q + 1] = sums[q + 1] / cnt[c]; C[q + 2] = sums[q + 2] / cnt[c]; }
+      else if (it < iters - 1) { C[q] = lab[far * 3]; C[q + 1] = lab[far * 3 + 1]; C[q + 2] = lab[far * 3 + 2]; }
+    }
+  }
+  return { C, labels, cnt };
+}
+/* greedy average-linkage merge of colour groups closer than thr (OKLab ΔE) */
+function agglomerate(items, thr) {
+  const g = items.map(c => ({ L: c.L, a: c.a, b: c.b, n: c.n, members: c.members.slice() }));
+  for (;;) {
+    let best = 1e9, bi = -1, bj = -1;
+    for (let i = 0; i < g.length; i++) for (let j = i + 1; j < g.length; j++) {
+      const d = dLab(g[i], g[j]); if (d < best) { best = d; bi = i; bj = j; }
+    }
+    if (bi < 0 || best >= thr) break;
+    const A = g[bi], B = g[bj], n = A.n + B.n;
+    A.L = (A.L * A.n + B.L * B.n) / n; A.a = (A.a * A.n + B.a * B.n) / n; A.b = (A.b * A.n + B.b * B.n) / n;
+    A.n = n; A.members.push(...B.members); g.splice(bj, 1);
+  }
+  return g;
+}
+
+/* ---------------- analysis ---------------- */
+const K = 8;
+const VOID_L = 0.2;   // OK L below this (≈ sRGB 0–23) counts as black canvas when that mode is on
+function analyze() {
+  if (!state.src || !state.srcW) return null;
+  return analyzeImage(grab(170), state.live ? state.centroids : null, true);
+}
+/* full colour analysis of a sampled image; init = warm-start centroids; isMain = the live/current frame */
+function analyzeImage(img, init, isMain) {
+  const P = PRESETS[state.preset];
+  const n = img.w * img.h, d = img.data;
+  const lab = new Float32Array(n * 3);
+  const hueHist = new Float32Array(360), lHist = new Float32Array(100);
+  let chromaN = 0, hiN = 0, hueW = 0, chanClip = 0, whiteClip = 0, warmW = 0, coolW = 0, sumC = 0, voidN = 0, contentHiN = 0;
+  for (let i = 0; i < n; i++) {
+    const r8 = d[i * 4], g8 = d[i * 4 + 1], b8 = d[i * 4 + 2];
+    linToOklab(LIN[r8], LIN[g8], LIN[b8], lab, i * 3);
+    const L = lab[i * 3], a = lab[i * 3 + 1], b = lab[i * 3 + 2], C = Math.hypot(a, b);
+    lHist[Math.min(99, Math.max(0, Math.floor(L * 100)))]++;
+    if (L < VOID_L) voidN++; else if (C > 0.12) contentHiN++;
+    const nClip = (r8 >= 254) + (g8 >= 254) + (b8 >= 254);
+    if (nClip === 3) whiteClip++; else if (nClip > 0 && C > 0.08) chanClip++;
+    if (C > 0.03) {
+      chromaN++;
+      const h = hueOf(a, b), w = Math.min(C, 0.25);
+      hueHist[Math.floor(h) % 360] += w; hueW += w;
+      if (h < 100 || h >= 340) warmW += w; else if (h >= 140 && h < 300) coolW += w; else { warmW += w / 2; coolW += w / 2; }
+    }
+    if (C > 0.12) hiN++;
+    sumC += C;
+  }
+  const km = kmeans(lab, n, K, init, init ? 6 : 14);
+  if (isMain) state.centroids = km.C;
+
+  // clusters -> palette (merge near-duplicates) -> families (perceptual colour groups)
+  let clusters = [];
+  for (let c = 0; c < K; c++) if (km.cnt[c]) clusters.push({ L: km.C[c * 3], a: km.C[c * 3 + 1], b: km.C[c * 3 + 2], n: km.cnt[c], members: [c] });
+  const palette = agglomerate(clusters, 0.03).sort((x, y) => y.n - x.n);
+  const rawToPal = new Int16Array(K).fill(-1);
+  palette.forEach((p, i) => { p.members.forEach(m => rawToPal[m] = i); finish(p, n); });
+  const fams = agglomerate(palette.map((p, i) => ({ ...p, members: [i] })), 0.09).sort((x, y) => y.n - x.n);
+  fams.forEach(f => finish(f, n));
+
+  // adjacency between palette colours (for vibration clashes)
+  const NP = palette.length, adj = new Float32Array(NP * NP); let edges = 0;
+  for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) {
+    const i = y * img.w + x, li = rawToPal[km.labels[i]];
+    if (x + 1 < img.w) { const lj = rawToPal[km.labels[i + 1]]; if (lj !== li) { adj[Math.min(li, lj) * NP + Math.max(li, lj)]++; edges++; } }
+    if (y + 1 < img.h) { const lj = rawToPal[km.labels[i + img.w]]; if (lj !== li) { adj[Math.min(li, lj) * NP + Math.max(li, lj)]++; edges++; } }
+  }
+
+  // percentiles of lightness
+  const pct = q => { let acc = 0; for (let i = 0; i < 100; i++) { acc += lHist[i]; if (acc >= q * n) return i / 100; } return 1; };
+  const stats = { n, chromaFrac: chromaN / n, meanC: sumC / n, hiFrac: hiN / n, p5: pct(0.05), p50: pct(0.5), p95: pct(0.95),
+    chanClip: chanClip / n, whiteClip: whiteClip / n, warmShare: hueW ? warmW / (warmW + coolW) : 0.5 };
+  // black-as-canvas: near-black is the "off" LED / void, judged separately from the lit content
+  const contentN = n - voidN;
+  stats.voidFrac = voidN / n;
+  stats.canvasMode = !!state.blackCanvas && stats.voidFrac >= 0.25 && contentN / n >= 0.005;
+  if (stats.canvasMode) {
+    const cpct = q => { let acc = 0; for (let i = Math.round(VOID_L * 100); i < 100; i++) { acc += lHist[i]; if (acc >= q * contentN) return i / 100; } return 1; };
+    stats.cp5 = cpct(0.05); stats.cp50 = cpct(0.5); stats.cp95 = cpct(0.95);
+    stats.contentHiFrac = contentHiN / contentN;
+  }
+  assignRoles(palette, stats);
+
+  const m = {
+    harmony: mHarmony(hueHist, hueW, stats),
+    dominance: mDominance(fams, P, stats, palette),
+    value: mValue(fams, stats, palette),
+    saturation: mSaturation(stats, P, palette),
+    temperature: mTemperature(stats),
+    clash: mClash(palette, adj, edges),
+    cvd: mCvd(palette),
+    clipping: mClipping(stats),
+  };
+  return { m, palette, fams, hueHist, hueW, lHist, stats, img, centroids: km.C };
+}
+function finish(p, n) {
+  p.share = p.n / n; p.C = Math.hypot(p.a, p.b); p.h = hueOf(p.a, p.b); p.hex = labToHex(p.L, p.a, p.b);
+}
+/* give every palette colour a role. A highlight is a small colour that clearly pops against a big colour:
+   brighter, more saturated, or a different hue. Small colours that are only darker are not highlights. */
+function assignRoles(pal, st) {
+  const canvas = st.canvasMode;
+  const lit = canvas ? pal.filter(p => p.L >= VOID_L) : pal;
+  const litTot = lit.reduce((a, p) => a + p.share, 0) || 1;
+  for (const p of pal) { p.role = null; p.why = null; p.against = null; p.rel = canvas ? (p.L >= VOID_L ? p.share / litTot : 0) : p.share; }
+  if (canvas) pal.filter(p => p.L < VOID_L).forEach(p => p.role = 'Canvas');
+  for (const p of lit) {
+    if (p.rel > 0.15 || p.share < 0.002) continue;
+    // skip small blend colours: anti-aliased / blurred edges that sit between two other palette colours
+    if (p.share < 0.02 && pal.some(a => a !== p && a.share > p.share && pal.some(b => b !== p && b !== a && b.share > p.share &&
+        dLab(a, p) + dLab(p, b) <= dLab(a, b) * 1.08))) continue;
+    const bgs = lit.filter(q => q !== p && q.rel >= Math.max(0.1, p.rel * 2));
+    if (!bgs.length) continue;
+    let q = null, d = 1e9; for (const b of bgs) { const dd = dLab(p, b); if (dd < d) { d = dd; q = b; } }
+    if (d < 0.12) continue;
+    const why = [];
+    if (p.L - q.L > 0.08) why.push('brighter');
+    if (p.C - q.C > 0.04) why.push('more saturated');
+    if (p.C > 0.04 && q.C > 0.04 && angDiff(p.h, q.h) > 30) why.push('a different hue');
+    else if (p.C > 0.04 && q.C <= 0.04) why.push('coloured against a neutral');
+    if (!why.length) continue;
+    p.role = 'Highlight'; p.why = why; p.against = q.hex;
+  }
+  const rest = lit.filter(p => !p.role).sort((a, b) => b.rel - a.rel);
+  rest.forEach((p, i) => p.role = i === 0 ? (canvas ? 'Lead' : 'Dominant') : (i === 1 && p.rel >= 0.1 ? 'Secondary' : 'Supporting'));
+}
+
+/* ---------------- metrics: each returns {score, value, note, tip} ---------------- */
+function mHarmony(hist, W, st) {
+  if (st.chromaFrac < 0.03 || W < 1e-6)
+    return { score: 92, value: 'Neutral', note: 'Almost no saturated colour, so harmony is trivially satisfied.', tip: null, tpl: null };
+  const bins = []; for (let h = 0; h < 360; h++) if (hist[h] > 0) bins.push(h);
+  let best = null;
+  for (const t of TEMPLATES) for (let rot = 0; rot < 360; rot += 2) {
+    let cost = 0, out = 0;
+    for (const h of bins) {
+      let dm = 1e9;
+      for (const s of t.s) { const dd = Math.max(0, angDiff(h, rot + s.c) - s.w / 2); if (dd < dm) dm = dd; }
+      cost += hist[h] * dm; if (dm > 8) out += hist[h];
+    }
+    const dev = cost / W, adjd = dev + t.pen;
+    if (!best || adjd < best.adj) best = { t, rot, dev, adj: adjd, out: out / W };
+  }
+  const score = clamp(100 - 2.5 * best.dev - 45 * best.out);
+  const outPct = Math.round(best.out * 100);
+  return {
+    score, value: best.t.name, tpl: best,
+    note: `Closest scheme: ${best.t.name}. ${outPct}% of the saturated colour falls more than 8° outside it (average offset ${best.dev.toFixed(1)}°).`,
+    tip: score < 75 ? `Hues are scattered. ${outPct}% of the saturated colour sits outside the ${best.t.name.toLowerCase()} scheme. Pull the stray hues into the white wedges on the wheel, or desaturate them.` : null,
+  };
+}
+/* lit content grouped by hue (a glow ramp from dim to bright is one colour on a wall), shares renormalised to the lit area */
+function litHueFams(palette) {
+  const lit = palette.filter(p => p.L >= VOID_L).sort((a, b) => b.share - a.share), groups = [];
+  for (const p of lit) {
+    const chroma = p.C > 0.04;
+    let g = groups.find(g => chroma ? (g.chroma && angDiff(g.h, p.h) < 25) : !g.chroma);
+    if (!g) { g = { chroma, h: p.h, share: 0, Lw: 0, hex: p.hex, idx: [] }; groups.push(g); }
+    g.share += p.share; g.Lw += p.L * p.share; g.idx.push(palette.indexOf(p));
+  }
+  const tot = groups.reduce((a, g) => a + g.share, 0);
+  return groups.map(g => ({ ...g, L: g.Lw / g.share, share: tot ? g.share / tot : 0 })).sort((a, b) => b.share - a.share);
+}
+function mDominance(fams, P, st, palette) {
+  if (st && st.canvasMode) {
+    const G = litHueFams(palette), pc = v => Math.round(v * 100);
+    if (!G.length) return { score: 90, value: 'Black', note: 'Almost everything is black canvas.', tip: null };
+    const s1 = G[0].share, s2 = G[1] ? G[1].share : 0, rest = Math.max(0, 1 - s1 - s2);
+    const score = clamp(100 - Math.max(0, 0.5 - s1) * 200 - Math.max(0, rest - 0.25) * 150);
+    let tip = null;
+    if (score < 75) tip = s1 < 0.5
+      ? `No lit colour leads: the biggest, ${G[0].hex}, is only ${pc(s1)}% of the lit content. Let one colour carry the wall and keep the rest as accents.`
+      : `Accent colours (${G.slice(2, 5).map(g => g.hex).join(', ')}) make up ${pc(rest)}% of the lit content. Trim them so the lead colour, ${G[0].hex}, reads clearly.`;
+    return { score, value: `${pc(s1)} · ${pc(s2)} · ${pc(rest)}`,
+      note: `Black canvas (${pc(st.voidFrac)}% of the frame) set aside. Lit content by hue: lead / second / accents. One colour should lead (50% or more), with accents at 25% or less. A single colour on black is fine.`, tip };
+  }
+  const s1 = fams[0] ? fams[0].share : 0, s2 = fams[1] ? fams[1].share : 0, rest = Math.max(0, 1 - s1 - s2);
+  const [r1, r2, r3] = P.ratios;
+  const err = Math.abs(s1 - r1) + 0.7 * Math.abs(s2 - r2) + 0.7 * Math.abs(rest - r3);
+  const score = clamp(100 - err * 140);
+  const pc = v => Math.round(v * 100);
+  let tip = null;
+  if (score < 75) {
+    if (s1 - s2 < 0.12 && s2 > 0.2) tip = `Two colour families compete: ${fams[0].hex} (${pc(s1)}%) and ${fams[1].hex} (${pc(s2)}%). Let one clearly lead.`;
+    else if (rest > r3 + 0.12) tip = `Accent colours (${fams.slice(2, 5).map(f => f.hex).join(', ')}) cover ${pc(rest)}% of the frame, against a target of about ${pc(r3)}%. Cut back the accents so they stay special.`;
+    else if (s1 > r1 + 0.15) tip = `${fams[0].hex} covers ${pc(s1)}% of the frame. Give the secondary colour${fams[1] ? ', ' + fams[1].hex + ',' : ''} more room so the image isn't flat.`;
+    else tip = `Rebalance the areas towards ${pc(r1)} / ${pc(r2)} / ${pc(r3)}.`;
+  }
+  return { score, value: `${pc(s1)} · ${pc(s2)} · ${pc(rest)}`,
+    note: `Dominant / secondary / accent families, against a target of ${pc(r1)} · ${pc(r2)} · ${pc(r3)}.`, tip };
+}
+function mValue(fams, st, palette) {
+  if (st.canvasMode) {
+    // black is the darkest value; measure up to the brightest lit content, and separate lit families from black and each other
+    const range = st.cp95 - st.p5, rangeScore = clamp(range / 0.55 * 100);
+    const items = [{ L: st.p5, black: true }, ...litHueFams(palette).filter(f => f.share >= 0.1).slice(0, 2)];
+    let minDL = null, pair = null;
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const dl = Math.abs(items[i].L - items[j].L); if (minDL === null || dl < minDL) { minDL = dl; pair = [items[i], items[j]]; }
+    }
+    const sepScore = minDL === null ? rangeScore : clamp(minDL / 0.18 * 100);
+    const score = 0.5 * rangeScore + 0.5 * sepScore;
+    const Lf = v => v.toFixed(2);
+    let tip = null, pairTxt = '';
+    if (pair) {
+      const [a, b] = pair[0].black ? [pair[1], pair[0]] : pair;   // black always second
+      pairTxt = b.black ? `${a.hex} (L ${Lf(a.L)}) and the black (L ${Lf(b.L)})` : `${a.hex} (L ${Lf(a.L)}) and ${b.hex} (L ${Lf(b.L)})`;
+    }
+    if (score < 75) {
+      if (sepScore < rangeScore) {
+        const [a, b] = pair[0].black ? [pair[1], pair[0]] : pair;
+        if (b.black) tip = `${a.hex} sits too close to black (ΔL ${Lf(minDL)}: L ${Lf(a.L)} vs ${Lf(b.L)}), so it sinks into the canvas. Lift its brightness or give it a hotter core.`;
+        else {
+          const [hi, lo] = a.L >= b.L ? [a, b] : [b, a];
+          tip = `${hi.hex} and ${lo.hex} are almost the same brightness (ΔL ${Lf(minDL)}: L ${Lf(hi.L)} vs ${Lf(lo.L)}), so they only differ by hue and blur together on the wall. Push ${hi.hex} brighter or ${lo.hex} deeper. Ignore this if the matched pair is deliberate.`;
+        }
+      } else tip = `The lit content is dim (it peaks at L ${st.cp95.toFixed(2)}). Push the brightest elements up so they pop off the black.`;
+    }
+    return { score, value: `L ${st.p5.toFixed(2)}–${st.cp95.toFixed(2)}`,
+      note: `Black canvas counts as the darkest value; the range runs up to the brightest lit content (95th percentile ${st.cp95.toFixed(2)}).` +
+        (pair ? ` Closest pair: ${pairTxt}, ΔL ${Lf(minDL)} (aim for 0.18 or more).` : ''), tip };
+  }
+  const range = st.p95 - st.p5;
+  const rangeScore = clamp(range / 0.55 * 100);
+  const big = fams.filter(f => f.share >= 0.05).slice(0, 3);
+  let minDL = null, pair = null;
+  for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) {
+    const dl = Math.abs(big[i].L - big[j].L); if (minDL === null || dl < minDL) { minDL = dl; pair = big[i].L >= big[j].L ? [big[i], big[j]] : [big[j], big[i]]; }
+  }
+  const sepScore = minDL === null ? rangeScore : clamp(minDL / 0.18 * 100);
+  const score = 0.5 * rangeScore + 0.5 * sepScore;
+  const Lf = v => v.toFixed(2);
+  let tip = null;
+  if (score < 75) tip = sepScore < rangeScore
+    ? `${pair[0].hex} and ${pair[1].hex} are too close in lightness (ΔL ${Lf(minDL)}: L ${Lf(pair[0].L)} vs ${Lf(pair[1].L)}), so they merge in greyscale. Push ${pair[0].hex} lighter or ${pair[1].hex} darker.`
+    : `The lightness range is narrow (${st.p5.toFixed(2)}–${st.p95.toFixed(2)}). Add deeper darks or brighter highlights for punch.`;
+  return { score, value: `L ${st.p5.toFixed(2)}–${st.p95.toFixed(2)}`,
+    note: `Lightness range (5th–95th percentile) ${range.toFixed(2)}.` + (pair ? ` Closest pair of main families: ${pair[0].hex} (L ${Lf(pair[0].L)}) and ${pair[1].hex} (L ${Lf(pair[1].L)}), ΔL ${Lf(minDL)} (aim for 0.18 or more).` : ''), tip };
+}
+function mSaturation(st, P, palette) {
+  const canvas = st.canvasMode, hi = canvas ? st.contentHiFrac : st.hiFrac, t = P.hiTarget;
+  const score = hi <= t ? 100 : clamp(100 - (hi - t) * 180);
+  const bigViv = (palette || []).filter(p => p.C > 0.12 && p.rel >= 0.05 && (!canvas || p.L >= VOID_L) && p.role !== 'Highlight').slice(0, 2).map(p => p.hex);
+  return { score, value: `${Math.round(hi * 100)}% vivid`,
+    note: `${Math.round(hi * 100)}% of ${canvas ? 'the lit content' : 'pixels'} is highly saturated. Up to about ${Math.round(t * 100)}% suits this intent.`,
+    tip: score < 75 ? `Too much is at full saturation (${Math.round(hi * 100)}%). Mute the large areas${bigViv.length ? ' (' + bigViv.join(', ') + ')' : ''} and keep vivid colour for the focal points.` : null };
+}
+function mTemperature(st) {
+  if (st.chromaFrac < 0.03) return { score: 90, value: 'Neutral', note: 'Too little colour to judge temperature.', tip: null };
+  const w = st.warmShare, mx = Math.max(w, 1 - w);
+  const score = mx >= 0.65 ? (mx <= 0.92 ? 100 : 100 - (mx - 0.92) * 190) : 40 + (mx - 0.5) / 0.15 * 60;
+  return { score: clamp(score), value: `${Math.round(w * 100)}% warm`,
+    note: `${Math.round(w * 100)}% warm / ${Math.round((1 - w) * 100)}% cool. A clear lead with some counterpoint works best.`,
+    tip: score < 75 ? 'Warm and cool are evenly split, so the mood is undecided. Let one temperature lead and use the other as contrast.' : null };
+}
+function mClash(pal, adj, edges) {
+  const NP = pal.length; let clash = 0; const pairs = [];
+  for (let i = 0; i < NP; i++) for (let j = i + 1; j < NP; j++) {
+    const c = adj[i * NP + j]; if (!c) continue;
+    const A = pal[i], B = pal[j];
+    if (A.C > 0.11 && B.C > 0.11 && angDiff(A.h, B.h) > 110 && Math.abs(A.L - B.L) < 0.1) { clash += c; pairs.push([A.hex, B.hex, c]); }
+  }
+  const frac = edges ? clash / edges : 0;
+  const score = clamp(100 - frac * 300);
+  pairs.sort((x, y) => y[2] - x[2]);
+  return { frac, edges, score, value: pairs.length ? `${pairs.length} pair${pairs.length > 1 ? 's' : ''}` : 'None',
+    note: pairs.length ? `Saturated opposite hues at the same lightness meet: ${pairs.slice(0, 2).map(p => p[0] + ' / ' + p[1]).join(', ')}.` : 'No buzzing edges between saturated opposite hues.',
+    tip: score < 80 ? `${pairs[0][0]} meets ${pairs[0][1]} at the same lightness and vibrates. Separate them with a lightness difference or a neutral outline.` : null, pairs };
+}
+function mCvd(pal) {
+  const big = pal.filter(f => f.share >= 0.02).slice(0, 8);
+  let pen = 0; const issues = [];
+  for (const [type, M] of Object.entries(CVD)) {
+    const sim = big.map(f => {
+      const [r, g, b] = oklabToLin(f.L, f.a, f.b).map(v => clamp(v, 0, 1)); const o = [0, 0, 0];
+      linToOklab(clamp(M[0] * r + M[1] * g + M[2] * b, 0, 1), clamp(M[3] * r + M[4] * g + M[5] * b, 0, 1), clamp(M[6] * r + M[7] * g + M[8] * b, 0, 1), o, 0);
+      return { L: o[0], a: o[1], b: o[2] };
+    });
+    for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) {
+      if (dLab(big[i], big[j]) > 0.08 && dLab(sim[i], sim[j]) < 0.045) {
+        pen += (type === 'tritan' ? 15 : 30) * Math.min(1, Math.min(big[i].share, big[j].share) / 0.05);
+        issues.push({ type, a: big[i].hex, b: big[j].hex });
+      }
+    }
+  }
+  const score = clamp(100 - pen);
+  const first = issues[0];
+  return { score, value: issues.length ? `${issues.length} confusion${issues.length > 1 ? 's' : ''}` : 'Safe',
+    note: issues.length ? issues.slice(0, 3).map(x => `${x.a} ≈ ${x.b} (${x.type})`).join(', ') + '.' : 'The main colours stay distinct under protan, deutan and tritan simulation.',
+    tip: score < 75 && first ? `${first.a} and ${first.b} look the same to ${first.type === 'tritan' ? 'tritan' : 'red-green colour-blind'} viewers. Separate them by lightness, not just by hue.` : null };
+}
+function mClipping(st) {
+  const score = clamp(100 - st.chanClip * 400 - Math.max(0, st.whiteClip - 0.02) * 300);
+  return { score, value: `${(st.chanClip * 100).toFixed(1)}% / ${(st.whiteClip * 100).toFixed(1)}%`,
+    note: `${(st.chanClip * 100).toFixed(1)}% of pixels have one colour channel clipped (the hue shifts and detail is lost); ${(st.whiteClip * 100).toFixed(1)}% are clipped to pure white.`,
+    tip: score < 75 ? 'Highlights are clipping in one or more channels. Lower the exposure/bloom, or tone-map, so bright saturated areas keep their hue.' : null };
+}
+
+/* ---------------- help: hover a check for a full explanation with this frame's specifics ---------------- */
+/* a hex code shown inside a box of its own colour, with black or white text for legibility */
+function hexBox(hex) {
+  const n = parseInt(hex.slice(1), 16), lum = 0.2126 * LIN[n >> 16 & 255] + 0.7152 * LIN[n >> 8 & 255] + 0.0722 * LIN[n & 255];
+  return `<span class="hexbox" style="background:${hex};color:${lum > 0.2 ? '#000' : '#fff'}">${hex}</span>`;
+}
+const chipH = hexBox;
+/* which palette colours a hex in the text stands for: a colour family or lit hue group means all its members */
+function paletteIdxFor(hex) {
+  const res = state.res; if (!res) return null;
+  hex = hex.toLowerCase();
+  const pal = res.palette, fam = res.fams.find(f => f.hex.toLowerCase() === hex);
+  if (fam && fam.members.length > 1) return fam.members;
+  if (res.stats.canvasMode) { const g = litHueFams(pal).find(g => g.hex.toLowerCase() === hex); if (g && g.idx.length > 1) return g.idx; }
+  const exact = pal.findIndex(p => p.hex.toLowerCase() === hex);
+  if (exact >= 0) return [exact];
+  if (fam) return fam.members;
+  // not in this frame's palette (e.g. a reference colour): fall back to the nearest one if it is close
+  const n = parseInt(hex.slice(1), 16), o = [0, 0, 0];
+  linToOklab(LIN[n >> 16 & 255], LIN[n >> 8 & 255], LIN[n & 255], o, 0);
+  let bi = -1, bd = 0.06; pal.forEach((p, i) => { const d = dLab(p, { L: o[0], a: o[1], b: o[2] }); if (d < bd) { bd = d; bi = i; } });
+  return bi >= 0 ? [bi] : null;
+}
+document.addEventListener('mouseover', e => {
+  const box = e.target.closest && e.target.closest('.hexbox');
+  if (!box) { if (state.isoFromBox) { state.isoFromBox = false; isolate(null); } return; }   // live re-render can swap the box out under the cursor
+  const idx = paletteIdxFor(box.textContent.trim());
+  box.classList.toggle('none', !idx);
+  if (idx) { state.isoFromBox = true; isolate(idx); }
+});
+document.addEventListener('mouseout', e => {
+  const box = e.target.closest && e.target.closest('.hexbox');
+  if (box && !box.contains(e.relatedTarget) && state.isoFromBox) { state.isoFromBox = false; isolate(null); }
+});
+const pcH = v => v >= 0.01 || v === 0 ? Math.round(v * 100) + '%' : (v * 100).toFixed(1) + '%';
+const f2 = v => v.toFixed(2);
+function helpFor(k, res, P) {
+  const st = res.stats, m = res.m[k], canvas = st.canvasMode, pal = res.palette;
+  const litTot = canvas ? pal.filter(p => p.L >= VOID_L).reduce((a, p) => a + p.share, 0) || 1 : 1;
+  const ofLit = p => canvas ? p.share / litTot : p.share;
+  const where = canvas ? 'of the lit content' : 'of the frame';
+  const vis = pal.filter(p => (!canvas || p.L >= VOID_L) && p.share >= 0.004);
+  const H = { what: '', how: '', frame: [], fix: '' };
+  if (k === 'harmony') {
+    H.what = 'Whether your hues follow a recognised colour scheme (monochromatic, complementary, analogous, triadic and so on). Hues that sit in a few tight groups read as deliberate; hues spread all round the wheel read as random.';
+    H.how = 'Every saturated pixel is placed on the hue wheel, weighted by how saturated it is, and the analyser finds the scheme and rotation that fits best. You lose 2.5 points per degree of average offset, and up to 45 points for the share of saturated colour more than 8° outside the scheme. Greys and near-neutrals are ignored, so they never hurt harmony.';
+    const tpl = m.tpl;
+    if (!tpl) H.frame.push('There is almost no saturated colour, so any scheme fits.');
+    else {
+      H.frame.push(`Best fit: <b>${tpl.t.name}</b>, shown as the white wedges on the hue wheel.`);
+      const rows = vis.filter(p => p.C > 0.03).map(p => {
+        let dm = 1e9; for (const s of tpl.t.s) dm = Math.min(dm, Math.max(0, angDiff(p.h, tpl.rot + s.c) - s.w / 2));
+        return { p, dm };
+      }).sort((a, b) => b.dm - a.dm);
+      for (const { p, dm } of rows) H.frame.push(`${chipH(p.hex)} ${hueName(p.h)}, ${pcH(ofLit(p))} ${where}: ` +
+        (dm > 8 ? `<b>${Math.round(dm)}° outside</b> the scheme` : dm > 0 ? `just outside (${Math.round(dm)}°), within tolerance` : 'inside the scheme'));
+      if (!rows.length) H.frame.push('No palette colour is saturated enough to place.');
+    }
+    H.fix = 'Rotate the stray hues into the nearest wedge, or desaturate them so they act as neutrals. Changing only a small colour is often enough, since the score is weighted by area and saturation.';
+  } else if (k === 'dominance') {
+    if (canvas) {
+      H.what = 'Whether one lit colour clearly leads the wall. With black set aside as the canvas, the lit content should have a lead colour, maybe a second, and only a little accent colour.';
+      H.how = 'Lit content is grouped by hue, so a glow ramp from dim to bright counts as one colour. The lead colour should be at least 50% of the lit content (2 points off per percent short), and everything beyond the top two should be 25% or less (1.5 points off per percent over). One colour alone on black scores well.';
+      for (const g of litHueFams(pal).slice(0, 6)) H.frame.push(`${chipH(g.hex)} ${g.chroma ? hueName(g.h) : 'neutral / white'}: ${pcH(g.share)} of the lit content`);
+      H.frame.unshift(`Black canvas: ${pcH(st.voidFrac)} of the frame, set aside.`);
+    } else {
+      const [r1, r2, r3] = P.ratios;
+      H.what = 'The 60·30·10 rule: one colour family should dominate, a second supports it, and the rest are small accents. Even splits look indecisive; one colour everywhere looks flat.';
+      H.how = `Palette colours closer than about ΔE 0.09 are merged into families. The dominant, secondary and everything-else shares are compared with the target of ${pcH(r1)} · ${pcH(r2)} · ${pcH(r3)}; the further off, the lower the score (the secondary and accent errors count 70% as much as the dominant one).`;
+      const target = [r1, r2];
+      res.fams.slice(0, 6).forEach((f, i) => H.frame.push(`${chipH(f.hex)} ${i === 0 ? 'Dominant' : i === 1 ? 'Secondary' : 'Accent'}: ${pcH(f.share)}` + (i < 2 ? ` (target ${pcH(target[i])})` : '')));
+      const rest = Math.max(0, 1 - (res.fams[0]?.share || 0) - (res.fams[1]?.share || 0));
+      H.frame.push(`All accents together: ${pcH(rest)} (target ${pcH(r3)})`);
+    }
+    H.fix = 'Grow the lead colour by enlarging its areas or shifting nearby colours towards it, and trim or merge accents that compete. If two colours fight for the lead, make one clearly bigger.';
+  } else if (k === 'value') {
+    H.what = 'Whether the image reads in light and dark alone. Lightness contrast does most of the work of separating shapes; hue contrast without it goes muddy in greyscale, on camera, through haze and from the back of a room.';
+    H.how = canvas
+      ? 'Half the score is the range from black up to the brightest lit content (95th percentile), with full marks at 0.55 or more on the OK L scale (0 = black, 1 = white). The other half is the smallest lightness gap between black and the one or two main lit colours, with full marks at 0.18 or more.'
+      : 'Half the score is the lightness range between the darkest 5% and brightest 5% of pixels, with full marks at 0.55 or more on the OK L scale (0 = black, 1 = white). The other half is the smallest lightness gap between the main colour families (those over 5% of the frame), with full marks at 0.18 or more.';
+    const items = canvas
+      ? [{ hex: '#000000', L: st.p5, black: true }, ...litHueFams(pal).filter(f => f.share >= 0.1).slice(0, 2)]
+      : res.fams.filter(f => f.share >= 0.05).slice(0, 3);
+    H.frame.push(canvas ? `Range: black at L ${f2(st.p5)} up to L ${f2(st.cp95)} (${f2(st.cp95 - st.p5)} of the 0.55 target).`
+      : `Range: L ${f2(st.p5)} to ${f2(st.p95)} (${f2(st.p95 - st.p5)} of the 0.55 target).`);
+    for (const it of items) H.frame.push(`${it.black ? 'Black canvas' : chipH(it.hex)}: L ${f2(it.L)}`);
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const d = Math.abs(items[i].L - items[j].L), nm = it => it.black ? 'black' : it.hex;
+      H.frame.push(`Gap ${nm(items[i])} ↔ ${nm(items[j])}: ΔL ${f2(d)} ${d >= 0.18 ? '✓' : d >= 0.1 ? '(a little close)' : '<b>(too close)</b>'}`);
+    }
+    H.fix = 'Switch to the Greyscale view: anything you want to read as separate should be a clearly different grey. Push one colour of a close pair lighter and the other darker; on black, lift dim colours or give them a hot core.';
+  } else if (k === 'saturation') {
+    H.what = 'Whether saturation is used with restraint. Vivid colour draws the eye, so when everything is vivid nothing stands out and it gets tiring to look at.';
+    H.how = `Counts the share of ${canvas ? 'lit pixels' : 'pixels'} with high chroma (OK C above 0.12). Up to ${pcH(P.hiTarget)} suits the ${P.name} intent at full marks; you lose 1.8 points per percent over.`;
+    const viv = vis.filter(p => p.C > 0.12), mute = vis.filter(p => p.C <= 0.12);
+    H.frame.push(`Vivid: ${pcH(canvas ? st.contentHiFrac : st.hiFrac)} ${where}, against a limit of ${pcH(P.hiTarget)}.`);
+    for (const p of viv) H.frame.push(`${chipH(p.hex)} vivid (C ${p.C.toFixed(2)}), ${pcH(ofLit(p))} ${where}`);
+    if (mute.length) H.frame.push(`Muted: ${mute.slice(0, 6).map(p => chipH(p.hex)).join(' ')}`);
+    H.fix = 'Desaturate the biggest vivid areas, usually backgrounds and large fills, and keep full saturation for the focal points and highlights.';
+  } else if (k === 'temperature') {
+    H.what = 'Whether warm or cool clearly leads the mood. An even split reads as undecided; one temperature with a little of the other as counterpoint feels intentional.';
+    H.how = 'Saturated pixels are counted warm (reds, oranges, yellows, magenta-reds) or cool (greens through blues), weighted by saturation; in-between hues count half each way. Full marks when the leading temperature is 65–92%. Below 65% the score drops fast; above 92% it drops slowly, since a single-temperature image is fine but has no counterpoint.';
+    const warm = [], cool = [], mid = [];
+    for (const p of vis.filter(p => p.C > 0.03)) (p.h < 100 || p.h >= 340 ? warm : p.h >= 140 && p.h < 300 ? cool : mid).push(p);
+    const list = a => a.length ? a.map(p => `${chipH(p.hex)} ${pcH(ofLit(p))}`).join(', ') : 'none';
+    H.frame.push(`Split: ${pcH(st.warmShare)} warm / ${pcH(1 - st.warmShare)} cool.`);
+    H.frame.push(`Warm: ${list(warm)}`); H.frame.push(`Cool: ${list(cool)}`);
+    if (mid.length) H.frame.push(`In between (count half each): ${list(mid)}`);
+    H.fix = 'Decide which temperature leads, then shift or shrink the colours on the other side until they are a counterpoint rather than an equal partner.';
+  } else if (k === 'clash') {
+    H.what = 'Edges where two saturated, roughly opposite hues meet at the same lightness, such as red on green or blue on orange. The eye can\'t settle the edge, so it shimmers or buzzes. LED walls and camera sensors make this worse.';
+    H.how = 'Every boundary between palette colours is counted. A boundary clashes when both colours have chroma above 0.11, their hues are more than 110° apart, and their lightness differs by less than 0.1. You lose 3 points per percent of all boundaries that clash.';
+    const pairs = m.pairs || [];
+    if (!pairs.length) H.frame.push('No clashing edges.');
+    else {
+      H.frame.push(`Clashing edges: ${pcH(m.frac)} of all colour boundaries.`);
+      const byHex = Object.fromEntries(pal.map(p => [p.hex, p]));
+      for (const [a, b, c] of pairs.slice(0, 6)) {
+        const A = byHex[a], B = byHex[b];
+        H.frame.push(`${chipH(a)} meets ${chipH(b)}: ${pcH(c / m.edges)} of boundaries, ΔL ${f2(Math.abs(A.L - B.L))}, hues ${Math.round(angDiff(A.h, B.h))}° apart`);
+      }
+    }
+    H.fix = 'Give one colour of the pair a clear lightness difference (0.1 or more), put a dark or neutral outline between them, or desaturate one side.';
+  } else if (k === 'cvd') {
+    H.what = 'Whether your main colours stay distinct for colour-blind viewers. About 1 in 12 men has red-green deficiency (protan or deutan); blue-yellow (tritan) is rare.';
+    H.how = 'Each palette colour over 2% of the frame is run through a colour-vision-deficiency simulation (Machado 2009). A pair that is clearly different normally (ΔE above 0.08) but nearly identical in the simulation (below 0.045) costs up to 30 points (15 for tritan), scaled by how big the smaller colour is.';
+    const names = { protan: 'protan (red-weak)', deutan: 'deutan (green-weak)', tritan: 'tritan (blue-weak)' };
+    const iss = [];
+    const big = pal.filter(f => f.share >= 0.02).slice(0, 8);
+    for (const [type, M] of Object.entries(CVD)) {
+      const sim = big.map(f => { const [r, g, b] = oklabToLin(f.L, f.a, f.b).map(v => clamp(v, 0, 1)); const o = [0, 0, 0];
+        linToOklab(clamp(M[0] * r + M[1] * g + M[2] * b, 0, 1), clamp(M[3] * r + M[4] * g + M[5] * b, 0, 1), clamp(M[6] * r + M[7] * g + M[8] * b, 0, 1), o, 0); return { L: o[0], a: o[1], b: o[2] }; });
+      for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++)
+        if (dLab(big[i], big[j]) > 0.08 && dLab(sim[i], sim[j]) < 0.045) iss.push(`${chipH(big[i].hex)} and ${chipH(big[j].hex)} look the same to ${names[type]} viewers`);
+    }
+    if (!iss.length) H.frame.push('All main colours stay distinct under all three simulations.');
+    else H.frame.push(...iss);
+    H.fix = 'Use the Protan, Deutan and Tritan views to see it. Separate confused pairs by lightness, not just hue; add texture, outline or position cues where colour carries meaning.';
+  } else if (k === 'clipping') {
+    H.what = 'Render and grade problems: bright saturated areas where a colour channel hits its maximum. The hue shifts (orange goes yellow, blue goes cyan or white), gradients band, and the detail is gone for good.';
+    H.how = 'Counts pixels with one or two channels at 254–255 while still coloured (channel clipping), and pixels clipped to pure white. You lose 4 points per percent of channel-clipped pixels, and 3 points per percent of pure white beyond the first 2% (a little white is normal for specular highlights).';
+    H.frame.push(`Channel-clipped: ${(st.chanClip * 100).toFixed(1)}% of pixels.`);
+    H.frame.push(`Pure white: ${(st.whiteClip * 100).toFixed(1)}% of pixels (the first 2% are free).`);
+    H.fix = 'Lower exposure, bloom or emissive intensity, or tone-map before output, so bright colours roll off towards white smoothly instead of hitting the ceiling. In Notch, check the post-FX chain; in AE, work in 32-bit and tone-map at the end.';
+  }
+  const w = P.w[k], tw = Object.values(P.w).reduce((a, b) => a + b, 0);
+  H.weight = w ? `Counts for ${Math.round(w / tw * 100)}% of the overall score in the ${P.name} intent.` : `Not weighted in the ${P.name} intent, so it is shown for information only.`;
+  return H;
+}
+function showHelp(k) {
+  state.helpKey = k;
+  const pop = $('#helpPop');
+  const row = k && $('#metrics').querySelector(`.metric[data-k="${k}"]`);
+  $('#metrics').querySelectorAll('.metric').forEach(el => el.classList.toggle('hover', el === row));
+  if (!k || !row || !state.res || !state.help) { pop.hidden = true; return; }
+  const H = helpFor(k, state.res, PRESETS[state.preset]), m = state.res.m[k];
+  pop.innerHTML = `<h3>${METRIC_NAMES[k]} <span>${Math.round(m.score)} / 100</span></h3>
+    <h4>What it checks</h4><p>${H.what}</p>
+    <h4>How it's scored</h4><p>${H.how}</p>
+    <h4>In this frame</h4><ul>${H.frame.map(x => `<li>${x}</li>`).join('')}</ul>
+    ${m.tip ? `<h4>Suggestion</h4><p>${m.tip.replace(/#[0-9a-f]{6}/gi, h => chipH(h))}</p>` : ''}
+    <h4>How to fix it</h4><p>${H.fix}</p><p class="w">${H.weight}</p>`;
+  pop.hidden = false;
+  // place beside the side panel, aligned with the hovered check, kept on screen
+  const ar = $('aside').getBoundingClientRect(), rr = row.getBoundingClientRect(), pw = Math.min(380, window.innerWidth - 16);
+  pop.style.width = pw + 'px';
+  const left = ar.left - pw - 10 >= 8 ? ar.left - pw - 10 : 8;
+  pop.style.left = left + 'px';
+  const ph = pop.offsetHeight;
+  pop.style.top = Math.max(8, Math.min(rr.top - 8, window.innerHeight - ph - 8)) + 'px';
+}
+
+/* ---------------- run + render results ---------------- */
+function runAnalysis() {
+  const t0 = performance.now();
+  const res = analyze(); if (!res) return;
+  const P = PRESETS[state.preset];
+  // light temporal smoothing in live mode to kill jitter
+  if (state.live && state.smooth) for (const k in res.m) res.m[k].score = state.smooth[k] * 0.5 + res.m[k].score * 0.5;
+  state.smooth = {}; for (const k in res.m) state.smooth[k] = res.m[k].score;
+  let tw = 0, ts = 0; for (const k in P.w) { tw += P.w[k]; ts += P.w[k] * res.m[k].score; }
+  res.overall = ts / tw;
+  if (state.ref) {
+    res.match = matchRef(res, state.ref.res);
+    if (state.live && state.matchSmooth != null) res.match.score = state.matchSmooth * 0.5 + res.match.score * 0.5;
+    state.matchSmooth = res.match.score;
+    state.matchHistory.push(res.match.score); if (state.matchHistory.length > 150) state.matchHistory.shift();
+  }
+  state.res = res;
+  state.history.push(res.overall); if (state.history.length > 150) state.history.shift();
+  renderResults(res, P);
+  renderMatch(res);
+  if (state.view !== 'source' || state.isolate) drawStage();
+  $('#status').textContent = `${res.img.w}×${res.img.h} sample · ${(performance.now() - t0).toFixed(0)} ms` + (state.live ? (state.frozen ? ' · frozen' : ' · live') : '');
+}
+function gradeOf(s) { return s >= 85 ? 'A' : s >= 70 ? 'B' : s >= 55 ? 'C' : s >= 40 ? 'D' : 'E'; }
+function renderResults(res, P) {
+  $('#grade').textContent = gradeOf(res.overall);
+  $('#overall').textContent = Math.round(res.overall) + ' / 100';
+  $('#overallSub').textContent = P.name + (res.stats.canvasMode ? ` · black canvas ${Math.round(res.stats.voidFrac * 100)}% set aside` : '');
+  // metrics
+  const box = $('#metrics'); box.innerHTML = '';
+  for (const k of Object.keys(METRIC_NAMES)) {
+    const r = res.m[k], w = P.w[k];
+    const el = document.createElement('div'); el.className = 'metric' + (w ? '' : ' off'); el.dataset.k = k;
+    el.innerHTML = `<div class="mrow"><span class="mname"></span><span class="mval"></span><span class="mscore">${Math.round(r.score)}</span></div>
+      <div class="bar"><i style="width:${r.score}%"></i></div><div class="mnote"></div>`;
+    el.querySelector('.mname').textContent = METRIC_NAMES[k] + (w ? '' : ' (not weighted)');
+    el.querySelector('.mval').textContent = r.value;
+    el.querySelector('.mnote').textContent = r.note;
+    box.appendChild(el);
+  }
+  if (state.help && state.helpKey) showHelp(state.helpKey);   // live mode: keep the open panel and refresh its numbers
+  // tips: largest weighted shortfalls
+  const tips = Object.keys(res.m).filter(k => res.m[k].tip && P.w[k])
+    .sort((a, b) => P.w[b] * (100 - res.m[b].score) - P.w[a] * (100 - res.m[a].score)).slice(0, 3);
+  $('#tips').innerHTML = '';
+  if (!tips.length) { const li = document.createElement('li'); li.className = 'mnote'; li.textContent = 'Nothing major. This sticks to the rules well for this intent.'; $('#tips').appendChild(li); }
+  for (const k of tips) { const li = document.createElement('li'); li.innerHTML = inlineMd(res.m[k].tip); $('#tips').appendChild(li); }
+  // swatches
+  const sw = $('#swatches'); sw.innerHTML = '';
+  const pctTxt = v => v >= 0.01 ? Math.round(v * 100) + '%' : (v * 100).toFixed(1) + '%';
+  res.palette.forEach((p, i) => {
+    if (p.share < 0.01 && p.role !== 'Highlight') return;
+    const el = document.createElement('div'); el.className = 'sw' + (p.role === 'Highlight' ? ' hl' : '');
+    el.title = `OKLCH ${p.L.toFixed(2)} ${p.C.toFixed(3)} ${p.h.toFixed(0)}° · hover to see where it is, click to copy`;
+    el.innerHTML = `<div class="chip" style="background:${p.hex}"></div><div class="lab">${p.hex}<span>${pctTxt(p.share)}</span><div class="role">${p.role || ''}</div></div>`;
+    el.onclick = () => copy(p.hex);
+    el.onmouseenter = () => isolate([i]); el.onmouseleave = () => isolate(null);
+    sw.appendChild(el);
+  });
+  // highlight list
+  const hlBox = $('#highlights'), HL = res.palette.map((p, i) => ({ p, i })).filter(x => x.p.role === 'Highlight');
+  hlBox.innerHTML = '';
+  if (!HL.length) hlBox.innerHTML = '<div class="mnote">No highlight colours: nothing small clearly pops against the main colours.</div>';
+  else {
+    const tot = HL.reduce((a, x) => a + x.p.rel, 0);
+    for (const { p, i } of HL) {
+      const row = document.createElement('div'); row.className = 'hlrow';
+      row.innerHTML = `<span class="hexchip" style="background:${p.hex};width:14px;height:14px"></span><b>${p.hex}</b> <span class="mnote">${pctTxt(p.share)} of the frame. Pops against ${p.against}: ${p.why.join(', ')}.</span>`;
+      row.onmouseenter = () => isolate([i]); row.onmouseleave = () => isolate(null); row.onclick = () => copy(p.hex);
+      hlBox.appendChild(row);
+    }
+    if (tot > 0.2) { const n = document.createElement('div'); n.className = 'mnote'; n.textContent = `Highlights cover ${Math.round(tot * 100)}% of the ${res.stats.canvasMode ? 'lit content' : 'frame'}. Keep them to about 10–15% so they stay special.`; hlBox.appendChild(n); }
+  }
+  drawWheel(res); drawLHist(res); drawHistory();
+}
+function copy(t) {
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied ' + t), () => toast(t));
+}
+let toastT; function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1200); }
+
+/* ---------------- small canvases ---------------- */
+function fitCanvas(c) {
+  const dpr = window.devicePixelRatio || 1, r = c.getBoundingClientRect();
+  const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return { ctx, w: r.width, h: r.height };
+}
+const ringCache = {};
+function oklchHex(L, C, h) { const r = h * Math.PI / 180; return labToHex(L, C * Math.cos(r), C * Math.sin(r)); }
+function drawWheel(res) {
+  const { ctx, w, h } = fitCanvas($('#wheel'));
+  ctx.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 6, ring = 12, inner = R - ring;
+  const ang = deg => -deg * Math.PI / 180; // counter-clockwise, 0° to the right
+  // hue ring
+  for (let d = 0; d < 360; d += 2) {
+    ctx.beginPath(); ctx.arc(cx, cy, R - ring / 2, ang(d + 2.4), ang(d), false);
+    ctx.strokeStyle = ringCache[d] || (ringCache[d] = oklchHex(0.72, 0.12, d + 1)); ctx.lineWidth = ring; ctx.stroke();
+  }
+  // template wedges
+  const tpl = res.m.harmony.tpl;
+  if (tpl) for (const s of tpl.t.s) {
+    const c0 = tpl.rot + s.c - s.w / 2, c1 = tpl.rot + s.c + s.w / 2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, inner - 2, ang(c1), ang(c0), false); ctx.closePath();
+    ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  // hue histogram bars (inward from ring)
+  let mx = 0; const hb = new Float32Array(120);
+  for (let d = 0; d < 360; d++) hb[Math.floor(d / 3)] += res.hueHist[d];
+  for (let i = 0; i < 120; i++) mx = Math.max(mx, hb[i]);
+  if (mx > 0) for (let i = 0; i < 120; i++) {
+    if (!hb[i]) continue;
+    const len = (hb[i] / mx) * (inner * 0.45), a = ang(i * 3 + 1.5);
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * (inner - 2), cy + Math.sin(a) * (inner - 2));
+    ctx.lineTo(cx + Math.cos(a) * (inner - 2 - len), cy + Math.sin(a) * (inner - 2 - len));
+    ctx.strokeStyle = 'rgba(230,230,230,0.75)'; ctx.lineWidth = 2.5; ctx.stroke();
+  }
+  // palette dots: radius by chroma
+  for (const p of res.palette.filter(p => p.share >= 0.01 || p.role === 'Highlight')) {
+    const rr = Math.min(1, p.C / 0.3) * (inner - 8), a = ang(p.h);
+    const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr, s = 4 + Math.sqrt(p.share) * 14;
+    ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI * 2); ctx.fillStyle = p.hex; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = p.L > 0.6 ? '#111' : '#eee'; ctx.stroke();
+    if (p.role === 'Highlight') {   // highlights get a white halo
+      ctx.beginPath(); ctx.arc(x, y, s + 3.5, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.setLineDash([3, 2]); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  // reference palette as rings
+  if (state.ref) for (const p of state.ref.res.palette.filter(p => p.share >= 0.01)) {
+    const rr = Math.min(1, p.C / 0.3) * (inner - 8), a = ang(p.h);
+    const x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr, s = 5 + Math.sqrt(p.share) * 14;
+    ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI * 2);
+    ctx.lineWidth = 4.5; ctx.strokeStyle = '#000'; ctx.stroke();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = p.hex; ctx.stroke();
+  }
+  $('#wheelLegend').textContent = 'Bars show how much saturated colour sits at each hue. White wedges show the closest harmony template. Dots are palette colours: further out means more saturated, bigger means more area.' +
+    (state.ref ? ' Rings are the reference palette.' : '');
+}
+function drawLHist(res) {
+  const { ctx, w, h } = fitCanvas($('#lhist'));
+  ctx.clearRect(0, 0, w, h);
+  let mx = 0; for (const v of res.lHist) mx = Math.max(mx, v);
+  const bw = w / 100;
+  for (let i = 0; i < 100; i++) {
+    const v = res.lHist[i] / (mx || 1), bh = Math.max(v > 0 ? 1 : 0, Math.sqrt(v) * (h - 4));
+    const g = linTo8(Math.pow(i / 100 + 0.005, 3));
+    ctx.fillStyle = `rgb(${g},${g},${g})`; ctx.fillRect(i * bw, h - bh, Math.ceil(bw), bh);
+  }
+  ctx.strokeStyle = '#555'; ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+  if (state.ref) {   // reference distribution as a line, scaled the same way
+    const rh = state.ref.res.lHist; let rm = 0; for (const v of rh) rm = Math.max(rm, v);
+    ctx.beginPath();
+    for (let i = 0; i < 100; i++) { const v = rh[i] / (rm || 1), y = h - Math.sqrt(v) * (h - 4); const x = i * bw + bw / 2; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.stroke();
+    ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffffff'; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const s = res.stats;
+  $('#lLegend').textContent = `Perceptual lightness (OK L): 5th percentile ${s.p5.toFixed(2)}, median ${s.p50.toFixed(2)}, 95th percentile ${s.p95.toFixed(2)}. Bar height uses a square-root scale.` +
+    (state.ref ? ' The dashed line is the reference.' : '');
+}
+function drawHistory() {
+  const { ctx, w, h } = fitCanvas($('#hist'));
+  ctx.clearRect(0, 0, w, h);
+  const H = state.history; if (H.length < 2) return;
+  ctx.strokeStyle = '#3a3a3a'; ctx.lineWidth = 1;
+  for (const v of [40, 70, 85]) { const y = h - v / 100 * h; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  ctx.beginPath();
+  H.forEach((v, i) => { const x = w - (H.length - 1 - i) * (w / 149), y = h - v / 100 * h; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.strokeStyle = '#e2e2e2'; ctx.lineWidth = 1.5; ctx.stroke();
+  const MH = state.matchHistory;
+  if (state.ref && MH.length > 1) {   // reference-match score, dashed
+    ctx.beginPath();
+    MH.forEach((v, i) => { const x = w - (MH.length - 1 - i) * (w / 149), y = h - v / 100 * h; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.strokeStyle = '#8a8a8a'; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
+  }
+}
+
+/* ---------------- main stage ---------------- */
+const stage = $('#stage');
+const vcan = document.createElement('canvas'), vctx = vcan.getContext('2d');
+let layout = null;
+function drawStage() {
+  const { ctx, w, h } = fitCanvas(stage);
+  ctx.fillStyle = '#111'; ctx.fillRect(0, 0, w, h);
+  if (!state.src || !state.srcW) { layout = null; return; }
+  const keep = state.isolate || (state.view === 'highlights' && state.res
+    ? state.res.palette.map((p, i) => p.role === 'Highlight' ? i : -1).filter(i => i >= 0) : null);
+  if (state.view === 'source' && !state.isolate) {
+    const s = Math.min(w / state.srcW, h / state.srcH), dw = state.srcW * s, dh = state.srcH * s;
+    const ox = (w - dw) / 2, oy = (h - dh) / 2;
+    layout = { ox, oy, dw, dh };
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(state.src, ox, oy, dw, dh);
+    const r = state.drag ? state.drag.rect : state.region;
+    if (r) {
+      const rx = ox + r.x * dw, ry = oy + r.y * dh, rw = r.w * dw, rh = r.h * dh;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(ox, oy, dw, ry - oy); ctx.fillRect(ox, ry + rh, dw, oy + dh - ry - rh);
+      ctx.fillRect(ox, ry, rx - ox, rh); ctx.fillRect(rx + rw, ry, ox + dw - rx - rw, rh);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.setLineDash([5, 4]); ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1); ctx.setLineDash([]);
+    }
+  } else if (keep) {
+    // show only the chosen palette colours in full; everything else as dimmed greyscale
+    layout = null;
+    const img = grab(Math.min(900, Math.max(w, h)));
+    const out = new ImageData(img.w, img.h), d = img.data, o = out.data, tmp = [0, 0, 0];
+    const pal = state.res ? state.res.palette : [], keepSet = new Set(keep);
+    for (let i = 0; i < d.length; i += 4) {
+      linToOklab(LIN[d[i]], LIN[d[i + 1]], LIN[d[i + 2]], tmp, 0);
+      let best = 0, bd = 1e9;
+      for (let c = 0; c < pal.length; c++) { const p = pal[c], dd = (tmp[0] - p.L) ** 2 + (tmp[1] - p.a) ** 2 + (tmp[2] - p.b) ** 2; if (dd < bd) { bd = dd; best = c; } }
+      if (keepSet.has(best)) { o[i] = d[i]; o[i + 1] = d[i + 1]; o[i + 2] = d[i + 2]; }
+      else { const L = tmp[0] * 0.35, v = linTo8(L * L * L); o[i] = o[i + 1] = o[i + 2] = v; }
+      o[i + 3] = 255;
+    }
+    vcan.width = img.w; vcan.height = img.h; vctx.putImageData(out, 0, 0);
+    const s = Math.min(w / img.w, h / img.h), dw = img.w * s, dh = img.h * s;
+    ctx.imageSmoothingEnabled = s < 1; ctx.drawImage(vcan, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    if (!keep.length) { ctx.fillStyle = '#e2e2e2'; ctx.font = '13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('No highlight colours found', w / 2, 24); }
+  } else if (state.view === 'compare') {
+    layout = null;
+    const gap = 12, half = (w - gap) / 2;
+    const fit = (el, ew, eh, x0, label) => {
+      const s = Math.min(half / ew, (h - 28) / eh), dw = ew * s, dh = eh * s, x = x0 + (half - dw) / 2, y = (h - dh) / 2;
+      ctx.imageSmoothingEnabled = true; ctx.drawImage(el, x, y, dw, dh);
+      ctx.font = '12px system-ui, sans-serif'; const tw = ctx.measureText(label).width;
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(x, y - 22, tw + 12, 20);
+      ctx.fillStyle = '#e2e2e2'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(label, x + 6, y - 12);
+    };
+    const img = grab(Math.min(900, Math.max(half, h)));
+    fit(gcan, img.w, img.h, 0, 'Yours');
+    if (state.ref) fit(state.ref.canvas, state.ref.canvas.width, state.ref.canvas.height, half + gap, 'Reference');
+    else { ctx.fillStyle = '#9a9a9a'; ctx.font = '13px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('Load a reference to compare', half + gap + half / 2, h / 2); }
+  } else {
+    layout = null;
+    const img = grab(Math.min(900, Math.max(w, h)));
+    const out = new ImageData(img.w, img.h), d = img.data, o = out.data;
+    const pal = state.res ? state.res.palette : [], tmp = [0, 0, 0];
+    const palRGB = pal.map(p => oklabToLin(p.L, p.a, p.b).map(linTo8));
+    const M = CVD[state.view];
+    for (let i = 0; i < d.length; i += 4) {
+      const r = LIN[d[i]], g = LIN[d[i + 1]], b = LIN[d[i + 2]];
+      if (state.view === 'grey') {
+        linToOklab(r, g, b, tmp, 0); const v = linTo8(tmp[0] * tmp[0] * tmp[0]); o[i] = o[i + 1] = o[i + 2] = v;
+      } else if (state.view === 'palette') {
+        linToOklab(r, g, b, tmp, 0); let best = 0, bd = 1e9;
+        for (let c = 0; c < pal.length; c++) { const p = pal[c], dd = (tmp[0] - p.L) ** 2 + (tmp[1] - p.a) ** 2 + (tmp[2] - p.b) ** 2; if (dd < bd) { bd = dd; best = c; } }
+        const q = palRGB[best] || [0, 0, 0]; o[i] = q[0]; o[i + 1] = q[1]; o[i + 2] = q[2];
+      } else {
+        o[i] = linTo8(M[0] * r + M[1] * g + M[2] * b); o[i + 1] = linTo8(M[3] * r + M[4] * g + M[5] * b); o[i + 2] = linTo8(M[6] * r + M[7] * g + M[8] * b);
+      }
+      o[i + 3] = 255;
+    }
+    vcan.width = img.w; vcan.height = img.h; vctx.putImageData(out, 0, 0);
+    const s = Math.min(w / img.w, h / img.h), dw = img.w * s, dh = img.h * s;
+    ctx.imageSmoothingEnabled = s < 1; ctx.drawImage(vcan, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  }
+}
+let isoT = null;
+function isolate(list) {   // hover a swatch: show just that colour on the stage
+  state.isolate = list; clearTimeout(isoT);
+  isoT = setTimeout(drawStage, list ? 0 : 60);
+}
+function rafLoop() {
+  if (state.live && state.view === 'source' && !state.isolate) drawStage();
+  if (state.isVideo && !fileVid.paused) { drawTimeline(); updateTime(); }
+  requestAnimationFrame(rafLoop);
+}
+requestAnimationFrame(rafLoop);
+
+/* region dragging (source view only) */
+function toNorm(e) {
+  const b = stage.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top;
+  return { x: clamp((x - layout.ox) / layout.dw, 0, 1), y: clamp((y - layout.oy) / layout.dh, 0, 1) };
+}
+stage.addEventListener('pointerdown', e => {
+  if (state.view !== 'source' || !layout) return;
+  stage.setPointerCapture(e.pointerId);
+  const p = toNorm(e); state.drag = { p, rect: { x: p.x, y: p.y, w: 0, h: 0 } };
+});
+stage.addEventListener('pointermove', e => {
+  if (!state.drag) return;
+  const p = toNorm(e), a = state.drag.p;
+  state.drag.rect = { x: Math.min(a.x, p.x), y: Math.min(a.y, p.y), w: Math.abs(p.x - a.x), h: Math.abs(p.y - a.y) };
+  if (!state.live) drawStage();
+});
+stage.addEventListener('pointerup', () => {
+  if (!state.drag) return;
+  const r = state.drag.rect; state.drag = null;
+  if (r.w * state.srcW > 8 && r.h * state.srcH > 8) setRegion(r);
+  else drawStage();
+});
+stage.addEventListener('dblclick', () => setRegion(null));
+function setRegion(r) {
+  state.region = r; store.set('region', r); state.centroids = null; state.smooth = null;
+  drawStage(); runAnalysis();
+}
+
+/* ---------------- sources ---------------- */
+function setSource(el, w, h, live) {
+  state.src = el; state.srcW = w; state.srcH = h; state.live = live;
+  state.centroids = null; state.smooth = null; state.history = []; state.matchHistory = []; state.matchSmooth = null;
+  $('#hint').style.display = 'none';
+  $('#btnStop').disabled = !live; $('#btnFreeze').disabled = !live;
+  drawStage(); runAnalysis();
+}
+function loadBlob(blob) {
+  if (blob && (blob.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(blob.name || ''))) return loadVideo(blob);
+  if (!blob || !blob.type.startsWith('image/')) return toast('Not an image or video');
+  stopCapture(true); unloadVideo();
+  state.region = null; store.set('region', null);
+  const url = URL.createObjectURL(blob), img = new Image();
+  img.onload = () => { setSource(img, img.naturalWidth, img.naturalHeight, false); $('#status').textContent += ' · ' + (blob.name || 'pasted image'); };
+  img.onerror = () => toast('Could not read that image');
+  img.src = url;
+}
+$('#btnOpen').onclick = () => $('#file').click();
+$('#file').onchange = e => { if (e.target.files[0]) loadBlob(e.target.files[0]); e.target.value = ''; };
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) loadBlob(f); });
+document.addEventListener('paste', e => {
+  for (const it of e.clipboardData.items) if (it.type.startsWith('image/')) {
+    if (state.pasteRef) { state.pasteRef = false; loadRefBlob(it.getAsFile()); } else loadBlob(it.getAsFile());
+    return;
+  }
+});
+
+const vid = $('#vid');
+$('#btnCapture').onclick = async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia)
+    return toast('Screen capture is not available here. Open this page in Chrome or Edge.');
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false });
+    stopCapture(true); unloadVideo();
+    state.stream = stream; vid.srcObject = stream;
+    stream.getVideoTracks()[0].addEventListener('ended', () => stopCapture());
+    await vid.play();
+    const start = () => {
+      // keep a saved region only if it was made on a capture of the same size
+      const keep = store.get('regionSize', null);
+      if (!keep || keep[0] !== vid.videoWidth || keep[1] !== vid.videoHeight) state.region = null;
+      store.set('regionSize', [vid.videoWidth, vid.videoHeight]);
+      state.frozen = false; $('#btnFreeze').classList.remove('on');
+      setSource(vid, vid.videoWidth, vid.videoHeight, true);
+      scheduleTick();
+    };
+    vid.videoWidth ? start() : vid.addEventListener('loadedmetadata', start, { once: true });
+    vid.addEventListener('resize', () => { if (state.src === vid) { state.srcW = vid.videoWidth; state.srcH = vid.videoHeight; } });
+  } catch (err) { if (err.name !== 'NotAllowedError') toast('Capture failed: ' + err.message); }
+};
+function stopCapture(silent) {
+  clearTimeout(state.timer);
+  if (state.stream) { state.stream.getTracks().forEach(t => t.stop()); state.stream = null; }
+  if (state.src === vid) {
+    // keep the last frame as a still so the analysis stays on screen
+    const c = document.createElement('canvas'); c.width = state.srcW; c.height = state.srcH;
+    c.getContext('2d').drawImage(vid, 0, 0);
+    state.src = c; state.live = false;
+    $('#btnStop').disabled = true; $('#btnFreeze').disabled = true;
+    if (!silent) { drawStage(); $('#status').textContent = 'Capture stopped · showing last frame'; }
+  }
+}
+$('#btnStop').onclick = () => stopCapture();
+function scheduleTick() {
+  clearTimeout(state.timer);
+  state.timer = setTimeout(() => { if (state.live) { if (!state.frozen) runAnalysis(); scheduleTick(); } }, 1000 / state.rate);
+}
+$('#rate').value = String(store.get('rate', 2)); state.rate = parseFloat($('#rate').value) || 2;
+$('#rate').onchange = e => { state.rate = parseFloat(e.target.value); store.set('rate', state.rate); if (state.live) scheduleTick(); };
+function toggleFreeze() { if (!state.live) return; state.frozen = !state.frozen; $('#btnFreeze').classList.toggle('on', state.frozen); $('#btnFreeze').textContent = state.frozen ? 'Frozen' : 'Freeze'; }
+$('#btnFreeze').onclick = toggleFreeze; $('#btnFreeze').disabled = true;
+
+/* presets + views + keys */
+const ps = $('#preset');
+for (const [k, p] of Object.entries(PRESETS)) { const o = document.createElement('option'); o.value = k; o.textContent = p.name; ps.appendChild(o); }
+ps.value = state.preset;
+const bc = $('#blackCanvas');
+state.blackCanvas = store.get('blackCanvas', !!PRESETS[state.preset].blackCanvas); bc.checked = state.blackCanvas;
+function setBlackCanvas(on) { state.blackCanvas = on; bc.checked = on; store.set('blackCanvas', on); }
+/* help mode: hover a check for the full explanation */
+function setHelp(on) {
+  state.help = on; store.set('help', on);
+  $('#btnHelp').classList.toggle('on', on); $('#metrics').classList.toggle('help', on); $('#helpHint').hidden = !on;
+  if (!on) showHelp(null);
+}
+setHelp(store.get('help', false));
+$('#btnHelp').onclick = () => setHelp(!state.help);
+$('#metrics').addEventListener('mouseover', e => {
+  const row = e.target.closest('.metric'); if (state.help && row && row.dataset.k !== state.helpKey) showHelp(row.dataset.k);
+});
+$('#metrics').addEventListener('mouseleave', () => showHelp(null));
+$('aside').addEventListener('scroll', () => { if (state.helpKey) showHelp(null); });
+bc.onchange = () => { setBlackCanvas(bc.checked); state.smooth = null; state.centroids = null; runAnalysis(); drawTimeline(); renderScanSummary(); };
+ps.onchange = () => {
+  state.preset = ps.value; store.set('preset', state.preset); setBlackCanvas(!!PRESETS[state.preset].blackCanvas);
+  state.smooth = null; runAnalysis(); drawTimeline(); renderScanSummary();
+};$('#views').addEventListener('click', e => {
+  const b = e.target.closest('button[data-view]'); if (!b) return;
+  state.view = b.dataset.view;
+  document.querySelectorAll('#views button').forEach(x => x.classList.toggle('on', x === b));
+  stage.style.cursor = state.view === 'source' ? 'crosshair' : 'default';
+  drawStage();
+});
+document.addEventListener('keydown', e => {
+  if (/^(SELECT|INPUT|TEXTAREA)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'Space') { e.preventDefault(); if (state.isVideo) togglePlay(); else toggleFreeze(); }
+  if (e.key === 'r' || e.key === 'R') setRegion(null);
+});
+window.addEventListener('resize', () => { drawStage(); drawTimeline(); if (state.res) { drawWheel(state.res); drawLHist(state.res); drawHistory(); } });
+
+/* ---------------- video clips + timeline ---------------- */
+const fileVid = document.createElement('video');
+fileVid.muted = true; fileVid.playsInline = true; fileVid.preload = 'auto';
+let scan = null;   // { samples: [...], ranges, clipPalette, consistency, done }
+const fmtT = t => { if (!isFinite(t)) t = 0; const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`; };
+
+function loadVideo(blob) {
+  stopCapture(true); unloadVideo();
+  state.region = null; store.set('region', null);
+  state.videoURL = URL.createObjectURL(blob); state.videoName = (blob.name || 'clip').replace(/\.[^.]+$/, '');
+  fileVid.onloadeddata = async () => {
+    fileVid.onloadeddata = null;
+    if (!isFinite(fileVid.duration)) {
+      // some recorders (e.g. browser WebM) don't store a duration: seek far past the end to make the browser work it out
+      await new Promise(ok => {
+        const done = () => { fileVid.removeEventListener('durationchange', chk); ok(); };
+        const chk = () => { if (isFinite(fileVid.duration)) done(); };
+        fileVid.addEventListener('durationchange', chk); setTimeout(done, 4000);
+        fileVid.currentTime = 1e7;
+      });
+      await seekTo(0);
+    }
+    state.isVideo = true; $('#timeline').hidden = false;
+    setSource(fileVid, fileVid.videoWidth, fileVid.videoHeight, false);
+    updateTime(); drawTimeline(); renderScanSummary();
+    $('#status').textContent += ' · ' + (blob.name || 'video');
+  };
+  fileVid.onerror = () => toast("The browser can't decode this video. Export an H.264 MP4 or WebM preview (ProRes won't play in a browser).");
+  fileVid.src = state.videoURL;
+}
+function unloadVideo() {
+  if (!state.isVideo && !fileVid.src) return;
+  state.scanning = false; fileVid.pause(); fileVid.onerror = null; fileVid.onloadeddata = null;
+  if (state.videoURL) URL.revokeObjectURL(state.videoURL);
+  fileVid.removeAttribute('src'); fileVid.load();
+  state.isVideo = false; state.videoURL = null; state.live = false; scan = null;
+  $('#timeline').hidden = true; $('#btnCSV').disabled = true;
+}
+function togglePlay() {
+  if (!state.isVideo || state.scanning) return;
+  fileVid.paused ? fileVid.play() : fileVid.pause();
+}
+function updateTime() { $('#tlTime').textContent = `${fmtT(fileVid.currentTime)} / ${fmtT(fileVid.duration)}`; }
+fileVid.addEventListener('play', () => {
+  if (state.scanning) return;
+  state.live = true; state.centroids = null; scheduleTick(); $('#btnPlay').textContent = 'Pause';
+});
+fileVid.addEventListener('pause', () => {
+  $('#btnPlay').textContent = 'Play';
+  if (state.scanning || !state.isVideo) return;
+  state.live = false; clearTimeout(state.timer); runAnalysis(); drawTimeline(); updateTime();
+});
+fileVid.addEventListener('seeked', () => {
+  if (state.scanning || !state.isVideo || !fileVid.paused) return;
+  drawStage(); runAnalysis(); drawTimeline(); updateTime();
+});
+$('#btnPlay').onclick = togglePlay;
+
+/* scanning: seek through the clip, analyse each sample */
+function seekTo(t) {
+  return new Promise(ok => {
+    let done = false;
+    const fin = () => { if (done) return; done = true; fileVid.removeEventListener('seeked', fin); ok(); };
+    fileVid.addEventListener('seeked', fin); setTimeout(fin, 3000);
+    fileVid.currentTime = t;
+  });
+}
+async function scanClip() {
+  if (!state.isVideo) return;
+  const dur = fileVid.duration;
+  if (!isFinite(dur) || dur <= 0) return toast("Can't read this clip's length");
+  const N = Math.max(2, Math.min(+$('#tlSamples').value, Math.floor(dur * 12)));   // at most ~12 samples per second
+  const back = fileVid.currentTime;
+  fileVid.pause(); state.live = false; clearTimeout(state.timer);
+  state.scanning = true; scan = { samples: [], ranges: [], done: false, n: N };
+  $('#btnScan').hidden = true; $('#btnScanStop').hidden = false; $('#btnCSV').disabled = true; $('#btnPlay').disabled = true;
+  let init = null; const t0 = performance.now();
+  for (let i = 0; i < N && state.scanning; i++) {
+    const t = (i + 0.5) * dur / N;
+    await seekTo(t);
+    if (!state.scanning) break;
+    const { sx, sy, sw, sh } = regionPx();
+    const res = analyzeImage(sample(fileVid, sx, sy, sw, sh, 170), init, false);
+    init = res.centroids;
+    const m = {}; for (const k in res.m) m[k] = res.m[k].score;
+    scan.samples.push({ t, m, palette: res.palette.filter(p => p.share >= 0.01).map(p => ({ hex: p.hex, share: p.share, L: p.L, a: p.a, b: p.b, C: p.C, h: p.h })),
+      lHist: res.lHist, hueHist: res.hueHist, stats: res.stats });
+    if (i % 4 === 0 || i === N - 1) {
+      if (state.view === 'source') drawStage();
+      drawTimeline();
+      $('#tlSummary').innerHTML = `<span>Scanning… ${i + 1} / ${N}</span>`;
+      $('#tlTime').textContent = `${fmtT(t)} / ${fmtT(dur)}`;
+    }
+  }
+  const stopped = !state.scanning;
+  state.scanning = false;
+  $('#btnScan').hidden = false; $('#btnScanStop').hidden = true; $('#btnPlay').disabled = false;
+  if (scan.samples.length >= 2) { finishScan(); $('#btnCSV').disabled = false; }
+  scan.done = true;
+  renderScanSummary();
+  if (stopped) toast('Scan stopped'); else toast(`Scanned ${scan.samples.length} samples in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+  await seekTo(back); drawStage(); runAnalysis(); drawTimeline(); updateTime();
+}
+$('#btnScan').onclick = scanClip;
+$('#btnScanStop').onclick = () => { state.scanning = false; };
+
+/* clip palette (weighted k-means over every sample's palette) + per-sample drift */
+function weightedKmeans(pts, k) {
+  if (!pts.length) return [];
+  const C = [pts.reduce((a, b) => (b.share > a.share ? b : a))].map(p => ({ L: p.L, a: p.a, b: p.b }));
+  while (C.length < k) {   // add the point that is heaviest and furthest from existing centres
+    let best = null, bv = 0;
+    for (const p of pts) { let d = 1e9; for (const c of C) d = Math.min(d, dLab(p, c)); const v = p.share * d * d; if (v > bv) { bv = v; best = p; } }
+    if (!best || bv < 1e-7) break; C.push({ L: best.L, a: best.a, b: best.b });
+  }
+  let W = [];
+  for (let it = 0; it < 12; it++) {
+    const acc = C.map(() => ({ L: 0, a: 0, b: 0, w: 0 }));
+    for (const p of pts) { let bi = 0, bd = 1e9; C.forEach((c, i) => { const d = dLab(p, c); if (d < bd) { bd = d; bi = i; } }); const A = acc[bi]; A.L += p.L * p.share; A.a += p.a * p.share; A.b += p.b * p.share; A.w += p.share; }
+    acc.forEach((A, i) => { if (A.w > 0) { C[i] = { L: A.L / A.w, a: A.a / A.w, b: A.b / A.w }; } });
+    W = acc.map(A => A.w);
+  }
+  const tot = W.reduce((a, b) => a + b, 0) || 1;
+  return C.map((c, i) => ({ ...c, share: W[i] / tot, C: Math.hypot(c.a, c.b), h: hueOf(c.a, c.b), hex: labToHex(c.L, c.a, c.b) }))
+    .filter(c => c.share > 0).sort((a, b) => b.share - a.share);
+}
+const median = arr => { const s = [...arr].sort((a, b) => a - b), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0; };
+function finishScan() {
+  const S = scan.samples;
+  const pts = []; for (const s of S) for (const p of s.palette) pts.push({ ...p, share: p.share / S.length });
+  const clip = weightedKmeans(pts, 10);
+  // a colour belongs to the clip's look if it shows up (≥2% of frame) in at least 30% of the samples
+  const seen = clip.map(() => 0);
+  for (const s of S) {
+    const hit = new Set();
+    for (const p of s.palette) if (p.share >= 0.02) { let bi = 0, bd = 1e9; clip.forEach((c, i) => { const d = dLab(p, c); if (d < bd) { bd = d; bi = i; } }); hit.add(bi); }
+    hit.forEach(i => seen[i]++);
+  }
+  clip.forEach((c, i) => c.presence = seen[i] / S.length);
+  let main = clip.filter(c => c.presence >= 0.3);
+  if (!main.length) main = clip.slice(0, 1);
+  scan.clipPalette = main;
+  const nearestD = p => { let d = 1e9; for (const c of main) d = Math.min(d, dLab(p, c)); return d; };
+  const medL = median(S.map(s => s.stats.p50));
+  for (const s of S) {
+    let a = 0, w = 0; for (const p of s.palette) { a += p.share * nearestD(p); w += p.share; }
+    s.palD = w ? a / w : 0;
+    s.drift = s.palD + 0.5 * Math.abs(s.stats.p50 - medL);
+  }
+  const D = S.map(s => s.drift), md = median(D), mad = median(D.map(d => Math.abs(d - md))) * 1.4826;
+  const thr = Math.max(0.02, md + 3 * mad);   // 0.02 ≈ a new colour ΔE 0.2 away covering 10% of the frame
+  S.forEach(s => s.flag = s.drift > thr);
+  // group flagged samples into ranges (allow single-sample gaps)
+  const ranges = []; let cur = null;
+  S.forEach((s, i) => {
+    if (s.flag) { if (cur && i - cur.last <= 2) { cur.last = i; } else { cur = { first: i, last: i }; ranges.push(cur); } }
+  });
+  const step = fileVid.duration / S.length;
+  scan.ranges = ranges.map(r => {
+    let wi = r.first; for (let i = r.first; i <= r.last; i++) if (S[i].drift > S[wi].drift) wi = i;
+    const ws = S[wi]; let culprit = null, cv = 0.004;
+    for (const p of ws.palette) { const v = p.share * nearestD(p); if (v > cv) { cv = v; culprit = p; } }
+    const label = culprit ? `brings in ${culprit.hex}` : (ws.stats.p50 > medL ? 'much brighter than the rest' : 'much darker than the rest');
+    return { t0: S[r.first].t - step / 2, t1: S[r.last].t + step / 2, tWorst: ws.t, label, hex: culprit ? culprit.hex : null };
+  });
+  const flagged = S.filter(s => s.flag).length / S.length;
+  scan.consistency = clamp(100 - (D.reduce((a, b) => a + b, 0) / D.length) * 500 - flagged * 50);
+  refreshScanMatch();
+}
+function refreshScanMatch() {
+  if (!scan) return;
+  for (const s of scan.samples) s.match = state.ref ? matchRef(s, state.ref.res).score : null;
+  drawTimeline(); renderScanSummary();
+}
+function overallOf(m) { const P = PRESETS[state.preset]; let tw = 0, ts = 0; for (const k in P.w) { tw += P.w[k]; ts += P.w[k] * m[k]; } return ts / tw; }
+
+function renderScanSummary() {
+  const el = $('#tlSummary'); if (!el) return;
+  if (!state.isVideo) { el.innerHTML = ''; return; }
+  if (!scan || !scan.samples.length || !scan.done) {
+    if (!state.scanning) el.innerHTML = '<span>Click <b>Scan clip</b> to score the whole clip, see its colour over time, and find shots that drift off-palette. Click or drag on the timeline to scrub.</span>';
+    return;
+  }
+  const S = scan.samples, ov = S.map(s => overallOf(s.m));
+  const avg = ov.reduce((a, b) => a + b, 0) / ov.length; let lo = 0; ov.forEach((v, i) => { if (v < ov[lo]) lo = i; });
+  el.innerHTML = '';
+  const add = html => { const sp = document.createElement('span'); sp.innerHTML = html; el.appendChild(sp); return sp; };
+  add(`Average <b>${Math.round(avg)}</b> (${gradeOf(avg)}) · lowest <b>${Math.round(ov[lo])}</b> at `);
+  const jl = document.createElement('button'); jl.textContent = fmtT(S[lo].t); jl.onclick = () => { fileVid.currentTime = S[lo].t; }; el.appendChild(jl);
+  if (scan.consistency != null) add(` · consistency <b>${Math.round(scan.consistency)}</b>`);
+  if (state.ref && S[0].match != null) {
+    const mt = S.map(s => s.match), ma = mt.reduce((a, b) => a + b, 0) / mt.length; let ml = 0; mt.forEach((v, i) => { if (v < mt[ml]) ml = i; });
+    add(` · reference match avg <b>${Math.round(ma)}</b>, lowest <b>${Math.round(mt[ml])}</b> at `);
+    const jm = document.createElement('button'); jm.textContent = fmtT(S[ml].t); jm.onclick = () => { fileVid.currentTime = S[ml].t; }; el.appendChild(jm);
+  }
+  if (scan.clipPalette) { add(' · clip palette'); const st = document.createElement('div'); st.className = 'strip'; fillStrip(st, scan.clipPalette); el.appendChild(st); }
+  const br = document.createElement('div'); br.style.flexBasis = '100%'; el.appendChild(br);
+  if (!scan.ranges.length) add('No off-palette moments found. The clip holds its look.');
+  else {
+    add(`Off-palette moment${scan.ranges.length > 1 ? 's' : ''}:`);
+    for (const r of scan.ranges) {
+      const b = document.createElement('button');
+      b.innerHTML = `${fmtT(r.t0)}–${fmtT(r.t1)} · ` + (r.hex ? `brings in <span class="hexchip" style="background:${r.hex}"></span>${r.hex}` : esc(r.label));
+      b.title = 'Jump to the worst frame of this moment'; b.onclick = () => { fileVid.currentTime = r.tWorst; };
+      el.appendChild(b);
+    }
+  }
+}
+
+/* the timeline chart: palette barcode on top, score lines below */
+function drawTimeline() {
+  if (!state.isVideo) return;
+  const c = $('#tl'); const { ctx, w, h } = fitCanvas(c);
+  ctx.fillStyle = '#141414'; ctx.fillRect(0, 0, w, h);
+  const dur = fileVid.duration || 1, bandH = 30, top = bandH + 6, ph = h - top - 4;
+  const S = scan ? scan.samples : [], step = scan ? dur / scan.n : 0;
+  // flagged ranges
+  if (scan && scan.ranges) for (const r of scan.ranges) {
+    const x0 = r.t0 / dur * w, x1 = r.t1 / dur * w;
+    ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(x0, 0, Math.max(2, x1 - x0), h);
+    ctx.fillStyle = '#e2e2e2'; ctx.fillRect(x0, h - 3, Math.max(2, x1 - x0), 3);
+  }
+  // palette barcode
+  for (const s of S) {
+    const x0 = Math.floor((s.t - step / 2) / dur * w), x1 = Math.ceil((s.t + step / 2) / dur * w);
+    let y = 0; const pal = [...s.palette].sort((a, b) => a.L - b.L);
+    const tot = pal.reduce((a, p) => a + p.share, 0) || 1;
+    for (const p of pal) { const hh = p.share / tot * bandH; ctx.fillStyle = p.hex; ctx.fillRect(x0, y, x1 - x0, Math.ceil(hh)); y += hh; }
+  }
+  if (!S.length) { ctx.fillStyle = '#6a6a6a'; ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText('Not scanned yet', 8, bandH / 2); }
+  // grid
+  ctx.strokeStyle = '#2e2e2e'; ctx.lineWidth = 1;
+  for (const v of [40, 70, 85]) { const y = top + ph - v / 100 * ph; ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); ctx.stroke(); }
+  ctx.fillStyle = '#5a5a5a'; ctx.font = '10px system-ui, sans-serif'; ctx.textBaseline = 'bottom';
+  ctx.fillText('85', 2, top + ph - 0.85 * ph); ctx.fillText('40', 2, top + ph - 0.40 * ph);
+  // score lines
+  const line = (vals, style, dash) => {
+    ctx.beginPath(); let started = false;
+    S.forEach((s, i) => { const v = vals[i]; if (v == null) return; const x = s.t / dur * w, y = top + ph - v / 100 * ph; started ? ctx.lineTo(x, y) : ctx.moveTo(x, y); started = true; });
+    ctx.strokeStyle = style; ctx.lineWidth = 1.5; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+  };
+  if (S.length > 1) {
+    line(S.map(s => overallOf(s.m)), '#e2e2e2');
+    if (state.ref && S[0].match != null) line(S.map(s => s.match), '#9a9a9a', [4, 3]);
+  }
+  // playhead
+  const px = Math.round(fileVid.currentTime / dur * w) + 0.5;
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, h); ctx.stroke();
+}
+/* scrubbing */
+const tl = $('#tl'); let tlDrag = false;
+const tlTime = e => { const b = tl.getBoundingClientRect(); return clamp((e.clientX - b.left) / b.width, 0, 1) * (fileVid.duration || 0); };
+tl.addEventListener('pointerdown', e => { if (!state.isVideo || state.scanning) return; tlDrag = true; tl.setPointerCapture(e.pointerId); fileVid.pause(); fileVid.currentTime = tlTime(e); });
+tl.addEventListener('pointermove', e => {
+  if (!state.isVideo) return;
+  const t = tlTime(e);
+  if (tlDrag && !state.scanning) fileVid.currentTime = t;
+  let txt = '@ ' + fmtT(t);
+  if (scan && scan.samples.length) {
+    const S = scan.samples; let bi = 0; S.forEach((s, i) => { if (Math.abs(s.t - t) < Math.abs(S[bi].t - t)) bi = i; });
+    txt += ` · score ${Math.round(overallOf(S[bi].m))}` + (S[bi].match != null ? ` · match ${Math.round(S[bi].match)}` : '') + (S[bi].flag ? ' · off-palette' : '');
+  }
+  $('#tlHover').textContent = txt;
+});
+tl.addEventListener('pointerup', () => { tlDrag = false; });
+tl.addEventListener('pointerleave', () => { $('#tlHover').textContent = ''; });
+
+/* CSV export */
+$('#btnCSV').onclick = () => {
+  if (!scan || !scan.samples.length) return;
+  const keys = Object.keys(METRIC_NAMES);
+  const head = ['time_s', 'overall', ...keys, 'reference_match', 'drift', 'off_palette', 'p5_L', 'p50_L', 'p95_L', 'mean_chroma', 'warm_share', 'top_colours'];
+  const rows = scan.samples.map(s => [s.t.toFixed(3), overallOf(s.m).toFixed(1), ...keys.map(k => s.m[k].toFixed(1)),
+    s.match != null ? s.match.toFixed(1) : '', s.drift != null ? s.drift.toFixed(4) : '', s.flag ? 1 : 0,
+    s.stats.p5.toFixed(3), s.stats.p50.toFixed(3), s.stats.p95.toFixed(3), s.stats.meanC.toFixed(4), s.stats.warmShare.toFixed(3),
+    s.palette.slice(0, 5).map(p => `${p.hex} ${Math.round(p.share * 100)}%`).join(' | ')]);
+  const csv = [head, ...rows].map(r => r.map(v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = `${state.videoName || 'clip'}_colour_${PRESETS[state.preset].name.split(' ')[0].toLowerCase()}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+/* ---------------- reference matching ---------------- */
+const MATCH_NAMES = { palette: 'Palette', light: 'Lightness distribution', hue: 'Hue distribution',
+  chroma: 'Saturation level', temp: 'Temperature', contrast: 'Contrast range' };
+const MATCH_W = { palette: 30, light: 25, hue: 20, chroma: 10, temp: 10, contrast: 5 };
+const HUE_NAMES = [[15, 'pink-red'], [40, 'red'], [70, 'orange'], [100, 'amber'], [120, 'yellow'], [138, 'lime'],
+  [165, 'green'], [190, 'teal'], [220, 'cyan'], [250, 'azure'], [280, 'blue'], [305, 'violet'], [335, 'magenta'], [361, 'pink']];
+const hueName = h => HUE_NAMES.find(x => h < x[0])[1];
+const grey8 = L => linTo8(L * L * L);          // OK L -> equivalent sRGB grey level 0-255
+const signedHue = (from, to) => (((to - from) % 360) + 540) % 360 - 180;
+function normArr(a) { let s = 0; for (const v of a) s += v; const o = new Float32Array(a.length); if (s > 0) for (let i = 0; i < a.length; i++) o[i] = a[i] / s; return o; }
+function smoothArr(a, r, circ) {
+  const n = a.length, o = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let k = -r; k <= r; k++) { let j = i + k; if (circ) j = (j + n) % n; else if (j < 0 || j >= n) continue; s += a[j]; } o[i] = s; }
+  return o;
+}
+function intersect(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += Math.min(a[i], b[i]); return s; }
+
+function matchRef(cur, ref) {
+  const cs = cur.stats, rs = ref.stats, m = {}, tips = [], pc = v => Math.round(v * 100);
+  const rp = ref.palette.filter(p => p.share >= 0.01), cp = cur.palette.filter(p => p.share >= 0.01);
+  const nearest = (p, list) => { let q = list[0], bd = 1e9; for (const c of list) { const dd = dLab(p, c); if (dd < bd) { bd = dd; q = c; } } return { q, d: bd }; };
+
+  // palette: area-weighted nearest-colour distance, both directions
+  let a = 0, wa = 0, b = 0, wb = 0;
+  for (const p of rp) { a += nearest(p, cp).d * p.share; wa += p.share; }
+  for (const q of cp) { b += nearest(q, rp).d * q.share; wb += q.share; }
+  const palDE = ((wa ? a / wa : 0) + (wb ? b / wb : 0)) / 2;
+  m.palette = { score: clamp(100 - palDE * 600), value: `ΔE ${palDE.toFixed(3)}`, note: 'Average perceptual distance between the two palettes, weighted by area.' };
+
+  // lightness distribution
+  const li = intersect(normArr(smoothArr(cur.lHist, 3)), normArr(smoothArr(ref.lHist, 3)));
+  const pd = (Math.abs(cs.p5 - rs.p5) + Math.abs(cs.p50 - rs.p50) + Math.abs(cs.p95 - rs.p95)) / 3;
+  m.light = { score: clamp(50 * li + 0.5 * clamp(100 - pd * 400)), value: `${pc(li)}% overlap`,
+    note: `Blacks / mids / highlights as grey levels: yours ${grey8(cs.p5)} / ${grey8(cs.p50)} / ${grey8(cs.p95)}, reference ${grey8(rs.p5)} / ${grey8(rs.p50)} / ${grey8(rs.p95)}.` };
+
+  // hue distribution
+  const cc = cs.chromaFrac >= 0.03, rc = rs.chromaFrac >= 0.03;
+  let hs, hv;
+  if (!cc && !rc) { hs = 100; hv = 'Both neutral'; }
+  else if (cc !== rc) { hs = 25; hv = rc ? 'Yours is neutral' : 'Reference is neutral'; }
+  else { const hi = intersect(normArr(smoothArr(cur.hueHist, 12, true)), normArr(smoothArr(ref.hueHist, 12, true))); hs = 100 * hi; hv = `${pc(hi)}% overlap`; }
+  m.hue = { score: clamp(hs), value: hv, note: 'How much of the saturated colour sits at the same hues. Compare the bars and rings on the hue wheel.' };
+
+  // saturation level
+  const ratio = (cs.meanC + 0.005) / (rs.meanC + 0.005);
+  m.chroma = { score: clamp(100 - Math.abs(Math.log2(ratio)) * 90), value: `×${ratio.toFixed(2)}`, note: 'Your average saturation relative to the reference (×1.00 means equal).' };
+
+  // temperature
+  const dw = cs.warmShare - rs.warmShare;
+  m.temp = cc && rc
+    ? { score: clamp(100 - Math.abs(dw) * 160), value: `${pc(cs.warmShare)}% vs ${pc(rs.warmShare)}% warm`, note: 'Warm share of the saturated colour, yours against the reference.' }
+    : { score: 100, value: 'n/a', note: 'One or both images are nearly neutral.' };
+
+  // contrast range
+  const cr = cs.p95 - cs.p5, rr = rs.p95 - rs.p5;
+  m.contrast = { score: clamp(100 - Math.abs(cr - rr) * 250), value: `${cr.toFixed(2)} vs ${rr.toFixed(2)}`, note: 'Lightness range from the 5th to the 95th percentile.' };
+
+  // ---- concrete suggestions, ranked by impact ----
+  const tone = (name, c, r, up, down) => {
+    const d = c - r;
+    if (Math.abs(d) > 0.035) tips.push({ w: Math.abs(d) * 3, t: `${name}: yours sit at grey ${grey8(c)}, the reference at ${grey8(r)}. ${d > 0 ? down : up}.` });
+  };
+  tone('Blacks', cs.p5, rs.p5, 'Lift the blacks', 'Deepen the blacks');
+  tone('Midtones', cs.p50, rs.p50, 'Brighten the mids (raise gamma)', 'Darken the mids (lower gamma)');
+  tone('Highlights', cs.p95, rs.p95, 'Push the highlights up', 'Pull the highlights down');
+  if (ratio > 1.15) tips.push({ w: Math.log2(ratio), t: `You're about ${pc(ratio - 1)}% more saturated than the reference. Desaturate by roughly ${pc(1 - 1 / ratio)}%.` });
+  else if (ratio < 0.87) tips.push({ w: -Math.log2(ratio), t: `You're about ${pc(1 - ratio)}% less saturated than the reference. Boost saturation by roughly ${pc(1 / ratio - 1)}%.` });
+  if (cc && rc && Math.abs(dw) > 0.15) tips.push({ w: Math.abs(dw), t: `Shift ${dw > 0 ? 'cooler' : 'warmer'}: ${pc(cs.warmShare)}% of your saturated colour is warm, against ${pc(rs.warmShare)}% in the reference.` });
+  const mentioned = new Set();
+  if (cp.length) for (const p of rp.filter(p => p.share >= 0.04)) {
+    const { q, d } = nearest(p, cp); if (d <= 0.06) continue;
+    mentioned.add(q);
+    const parts = [], dL = p.L - q.L, dC = p.C - q.C;
+    if (Math.abs(dL) > 0.03) parts.push(dL > 0 ? 'lighter' : 'darker');
+    if (Math.abs(dC) > 0.02) parts.push(dC > 0 ? 'more saturated' : 'less saturated');
+    if (p.C > 0.04 && q.C > 0.04 && Math.abs(signedHue(q.h, p.h)) > 8) parts.push(`shifted towards ${hueName(p.h)}`);
+    else if (p.C > 0.04 && q.C <= 0.04) parts.push(`tinted ${hueName(p.h)}`);
+    tips.push({ w: d * p.share * 10, t: `The reference uses ${p.hex} for ${pc(p.share)}% of the frame. Your closest colour is ${q.hex}: make it ${parts.join(', ') || 'closer to that'}.` });
+  }
+  for (const q of cp.filter(q => q.share >= 0.05 && !mentioned.has(q))) {
+    const { d } = nearest(q, rp);
+    if (d > 0.1) tips.push({ w: d * q.share * 8, t: `${q.hex} covers ${pc(q.share)}% of your frame and has no counterpart in the reference. Recolour it or reduce it.` });
+  }
+  tips.sort((x, y) => y.w - x.w);
+
+  let tw = 0, ts = 0; for (const k in MATCH_W) { tw += MATCH_W[k]; ts += MATCH_W[k] * m[k].score; }
+  return { score: ts / tw, m, tips: tips.slice(0, 6).map(t => t.t) };
+}
+
+function fillStrip(el, pal) {
+  el.innerHTML = '';
+  for (const p of pal.filter(p => p.share >= 0.01)) {
+    const dv = document.createElement('div'); dv.style.background = p.hex; dv.style.flex = String(p.share);
+    dv.title = `${p.hex} · ${Math.round(p.share * 100)}%`; dv.onclick = () => copy(p.hex); el.appendChild(dv);
+  }
+}
+function renderMatch(res) {
+  const has = !!state.ref;
+  $('#refBody').hidden = !has; $('#refEmpty').hidden = has; $('#btnRefClear').hidden = !has; $('#btnCopyRef').hidden = !has;
+  if (!has) return;
+  $('#refThumb').src = state.ref.url;
+  fillStrip($('#refStrip'), state.ref.res.palette);
+  const box = $('#refMetrics'), tips = $('#refTips');
+  box.innerHTML = ''; tips.innerHTML = '';
+  if (!res || !res.match) {
+    $('#refScore').textContent = '–'; $('#curStrip').innerHTML = '';
+    tips.innerHTML = '<li class="mnote">Load or capture a frame to compare it with the reference.</li>'; return;
+  }
+  const M = res.match;
+  $('#refScore').textContent = Math.round(M.score) + ' / 100';
+  fillStrip($('#curStrip'), res.palette);
+  for (const k of Object.keys(MATCH_NAMES)) {
+    const r = M.m[k], el = document.createElement('div'); el.className = 'metric';
+    el.innerHTML = `<div class="mrow"><span class="mname"></span><span class="mval"></span><span class="mscore">${Math.round(r.score)}</span></div>
+      <div class="bar"><i style="width:${r.score}%"></i></div><div class="mnote"></div>`;
+    el.querySelector('.mname').textContent = MATCH_NAMES[k];
+    el.querySelector('.mval').textContent = r.value;
+    el.querySelector('.mnote').textContent = r.note;
+    box.appendChild(el);
+  }
+  if (!M.tips.length) tips.innerHTML = '<li class="mnote">Very close. Nothing significant to change.</li>';
+  for (const t of M.tips) { const li = document.createElement('li'); li.innerHTML = inlineMd(t); tips.appendChild(li); }
+}
+
+/* loading / keeping the reference */
+function setRef(img, w, h, save) {
+  const s = Math.min(1, 1024 / Math.max(w, h)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const res = analyzeImage(sample(c, 0, 0, c.width, c.height, 170), null, false);
+  const url = c.toDataURL('image/jpeg', 0.88);
+  state.ref = { canvas: c, res, url }; state.matchHistory = []; state.matchSmooth = null;
+  if (save) { try { localStorage.setItem('cta.refImg', url); } catch { toast('Reference is too large to remember between sessions'); } }
+  if (state.res) runAnalysis(); else renderMatch(null);
+  if (state.view === 'compare') drawStage();
+  refreshScanMatch();
+}
+function loadRefBlob(blob) {
+  if (!blob || !blob.type.startsWith('image/')) return toast('Not an image');
+  const url = URL.createObjectURL(blob), img = new Image();
+  img.onload = () => { setRef(img, img.naturalWidth, img.naturalHeight, true); URL.revokeObjectURL(url); toast('Reference loaded'); };
+  img.onerror = () => toast('Could not read that image');
+  img.src = url;
+}
+function clearRef() {
+  state.ref = null; state.matchHistory = [];
+  try { localStorage.removeItem('cta.refImg'); } catch {}
+  if (state.res) { delete state.res.match; drawWheel(state.res); drawLHist(state.res); drawHistory(); }
+  renderMatch(state.res); if (state.view === 'compare') drawStage();
+  refreshScanMatch();
+}
+$('#btnRefOpen').onclick = () => $('#refFile').click();
+$('#refFile').onchange = e => { if (e.target.files[0]) loadRefBlob(e.target.files[0]); e.target.value = ''; };
+$('#btnRefClear').onclick = clearRef;
+$('#btnRefFrame').onclick = () => {
+  if (!state.src || !state.srcW) return toast('Load an image or start a capture first');
+  const img = grab(1024); setRef(gcan, img.w, img.h, true); toast('Current frame set as the reference');
+};
+$('#btnRefPaste').onclick = async () => {
+  try {
+    const items = await navigator.clipboard.read();
+    for (const it of items) { const t = it.types.find(t => t.startsWith('image/')); if (t) return loadRefBlob(await it.getType(t)); }
+    toast('No image on the clipboard');
+  } catch { state.pasteRef = true; toast('Press Ctrl+V to paste the reference'); }
+};
+const refCard = $('#refCard');
+refCard.addEventListener('dragover', e => { e.preventDefault(); refCard.classList.add('drop'); });
+refCard.addEventListener('dragleave', () => refCard.classList.remove('drop'));
+refCard.addEventListener('drop', e => {
+  e.preventDefault(); e.stopPropagation(); refCard.classList.remove('drop');
+  const f = e.dataTransfer.files[0]; if (f) loadRefBlob(f);
+});
+$('#btnCopyRef').onclick = async () => {
+  if (!state.ref) return;
+  const png = new Promise((ok, fail) => state.ref.canvas.toBlob(b => b ? ok(b) : fail(new Error('encode failed')), 'image/png'));
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); toast('Reference copied. Paste it into Claude as a second image.'); }
+  catch (e) { toast('Could not copy the image: ' + e.message); }
+};
+
+/* ---------------- AI critique via the Claude API ---------------- */
+const AI = { model: 'claude-opus-5-5', inPrice: 4, outPrice: 20, ctrl: null, key: store.get('apiKey', '') };
+const AI_SYSTEM = `You are a senior colour designer and colourist who critiques motion graphics, real-time visuals (Notch, LED stages, projection) and After Effects work.
+You receive one frame plus objective measurements from a colour-theory analyser (palette, OKLCH hue harmony fit, area dominance, lightness, saturation, warm/cool split, vibration clashes, colour-vision-deficiency confusions, channel clipping).
+
+How to critique:
+- Use the measurements as evidence, but judge them against the stated intent and what you can actually see. Rules broken on purpose, where the break serves the piece, are fine: say so instead of penalising them.
+- Talk about what the eye does: where it lands first, what competes, what reads, and what falls apart in greyscale or at a distance on a screen.
+- Be concrete. Name colours by hex (#rrggbb) and say which direction to move them in hue, lightness or chroma, or give a replacement hex.
+- Fixes should be things a motion designer can do: grade, curves, saturation masks, emissive or bloom levels, background value, accent area, outlines. Keep tool advice generic unless you are sure of a specific Notch or After Effects feature name.
+- Don't repeat the numbers back. Interpret them.
+
+Format, in Markdown, under 350 words:
+## First read
+One or two sentences.
+## What works
+Bullets.
+## What's fighting you
+Bullets, ordered by impact.
+## Fixes
+A numbered list of up to 4 specific changes, with hex values where useful.`;
+
+const REF_ASK = '\n\nA reference look is provided. After the Fixes section, add a "## Matching the reference" section: up to 4 grade or colour changes, in order of impact, that would bring this frame closest to the reference. Where it helps, give target grey levels (0–255) for blacks, mids and highlights, and target hex values.';
+function aiSummary(res) {
+  const P = PRESETS[state.preset], m = res.m, r = v => Math.round(v);
+  const lines = [`Intent preset: ${P.name}`, `Analyser overall: ${r(res.overall)}/100 (${gradeOf(res.overall)})`, '', 'Checks:'];
+  for (const k of Object.keys(METRIC_NAMES)) lines.push(`- ${METRIC_NAMES[k]}${P.w[k] ? '' : ' (not weighted)'}: ${r(m[k].score)}, ${m[k].value}. ${m[k].note}`);
+  lines.push('', 'Palette (by area; OKLCH L C h; role):');
+  for (const p of res.palette.filter(p => p.share >= 0.01 || p.role === 'Highlight'))
+    lines.push(`- ${p.hex}  ${p.share >= 0.01 ? r(p.share * 100) : (p.share * 100).toFixed(1)}%  L${p.L.toFixed(2)} C${p.C.toFixed(3)} h${r(p.h)}  ${p.role || ''}` +
+      (p.role === 'Highlight' ? ` (pops against ${p.against}: ${p.why.join(', ')})` : ''));
+  const s = res.stats;
+  lines.push('', `Lightness percentiles p5/p50/p95: ${s.p5.toFixed(2)} / ${s.p50.toFixed(2)} / ${s.p95.toFixed(2)}`,
+    `Warm share of saturated colour: ${r(s.warmShare * 100)}%; highly saturated pixels: ${r(s.hiFrac * 100)}%`);
+  if (state.ref && res.match) {
+    const M = res.match, rr = state.ref.res, rs = rr.stats;
+    lines.push('', `REFERENCE LOOK the designer wants to match. Match score: ${r(M.score)}/100`);
+    for (const k of Object.keys(MATCH_NAMES)) lines.push(`- ${MATCH_NAMES[k]}: ${r(M.m[k].score)}, ${M.m[k].value}`);
+    lines.push('Reference palette (by area; OKLCH L C h):');
+    for (const p of rr.palette.filter(p => p.share >= 0.01))
+      lines.push(`- ${p.hex}  ${r(p.share * 100)}%  L${p.L.toFixed(2)} C${p.C.toFixed(3)} h${r(p.h)}`);
+    lines.push(`Reference lightness p5/p50/p95: ${rs.p5.toFixed(2)} / ${rs.p50.toFixed(2)} / ${rs.p95.toFixed(2)}; warm share ${r(rs.warmShare * 100)}%`);
+    if (M.tips.length) { lines.push("The analyser's matching suggestions:"); M.tips.forEach(t => lines.push('- ' + t)); }
+  }
+  return lines.join('\n');
+}
+function esc(t) { return t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function inlineMd(t) {
+  return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/#([0-9a-fA-F]{6})\b/g, (_, h) => hexBox('#' + h));
+}
+function renderMd(md) {
+  let html = '', list = null;
+  const close = () => { if (list) { html += `</${list}>`; list = null; } };
+  for (const raw of md.split('\n')) {
+    const line = raw.trimEnd();
+    let mm;
+    if ((mm = line.match(/^#{1,4}\s+(.*)/))) { close(); html += `<h3>${inlineMd(mm[1])}</h3>`; }
+    else if ((mm = line.match(/^\s*[-*]\s+(.*)/))) { if (list !== 'ul') { close(); html += '<ul>'; list = 'ul'; } html += `<li>${inlineMd(mm[1])}</li>`; }
+    else if ((mm = line.match(/^\s*\d+[.)]\s+(.*)/))) { if (list !== 'ol') { close(); html += '<ol>'; list = 'ol'; } html += `<li>${inlineMd(mm[1])}</li>`; }
+    else if (line.trim()) { close(); html += `<p>${inlineMd(line)}</p>`; }
+  }
+  close(); return html;
+}
+function aiBusy(b) { $('#btnAI').disabled = b; $('#btnAIStop').hidden = !b; }
+async function runCritique() {
+  if (!state.res || !state.src) return toast('Load an image or start a capture first');
+  if (!AI.key) { $('#keyBox').hidden = false; $('#aiKey').focus(); return toast('Add your Anthropic API key first'); }
+  const res = state.res;
+  grab(1568);                                         // analysed region, at most 1568 px on the long edge
+  const b64 = gcan.toDataURL('image/jpeg', 0.9).split(',')[1];
+  const note = $('#aiNote').value.trim();
+  const userText = (note ? `Context from the designer: ${note}\n\n` : '') + aiSummary(res) +
+    '\n\nCritique this frame\'s use of colour.' + (state.ref ? REF_ASK : '');
+  const content = state.ref ? [
+    { type: 'text', text: 'Image 1: the current frame.' },
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } },
+    { type: 'text', text: 'Image 2: the reference look to match.' },
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: state.ref.url.split(',')[1] } },
+    { type: 'text', text: userText },
+  ] : [
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } },
+    { type: 'text', text: userText },
+  ];
+  const body = {
+    model: AI.model, max_tokens: 16000, stream: true,
+    fallbacks: 'default',                              // if this model declines, the API re-runs on a fallback model
+    output_config: { effort: $('#aiEffort').value },
+    system: AI_SYSTEM,
+    messages: [{ role: 'user', content }],
+  };
+  const out = $('#aiOut'), meta = $('#aiMeta');
+  out.innerHTML = ''; meta.textContent = 'Asking Claude…';
+  AI.ctrl = new AbortController(); aiBusy(true);
+  const t0 = performance.now();
+  let text = '', stop = null, model = AI.model, usage = { in: 0, out: 0 };
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal: AI.ctrl.signal,
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': AI.key,
+        'anthropic-version': '2026-10-21',
+        'anthropic-beta': 'server-side-fallback-2026-07-01',
+        'anthropic-dangerous-direct-browser-access': 'true',
+      },
+      body: JSON.stringify(body),
+    });
+    if (!resp.ok) {
+      let msg = `HTTP ${resp.status}`;
+      try { const j = await resp.json(); if (j.error && j.error.message) msg += ': ' + j.error.message; } catch {}
+      if (resp.status === 401) msg += '. Check your API key.';
+      if (resp.status === 429) msg += '. Rate limited, so wait a moment and try again.';
+      throw new Error(msg);
+    }
+    const reader = resp.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, i); buf = buf.slice(i + 2);
+        const data = chunk.split('\n').filter(l => l.startsWith('data:')).map(l => l.slice(5).trim()).join('');
+        if (!data) continue;
+        let ev; try { ev = JSON.parse(data); } catch { continue; }
+        if (ev.type === 'message_start') { model = ev.message.model || model; usage.in = (ev.message.usage && ev.message.usage.input_tokens) || 0; }
+        else if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') { text += ev.delta.text; out.innerHTML = renderMd(text); }
+        else if (ev.type === 'message_delta') {
+          if (ev.delta && ev.delta.stop_reason) stop = ev.delta.stop_reason;
+          if (ev.usage) { if (ev.usage.output_tokens != null) usage.out = ev.usage.output_tokens; if (ev.usage.input_tokens) usage.in = ev.usage.input_tokens; }
+        }
+        else if (ev.type === 'error') throw new Error((ev.error && ev.error.message) || 'Stream error');
+      }
+    }
+    if (stop === 'refusal') out.innerHTML += '<p class="aierr">Claude declined to critique this frame.</p>';
+    else if (stop === 'max_tokens') out.innerHTML += '<p class="aierr">The response was cut off.</p>';
+    const cost = (usage.in * AI.inPrice + usage.out * AI.outPrice) / 1e6;
+    meta.textContent = `${model} · ${((performance.now() - t0) / 1000).toFixed(1)} s · ${usage.in} in / ${usage.out} out tokens · ≈ $${cost.toFixed(3)}`;
+  } catch (err) {
+    if (err.name === 'AbortError') meta.textContent = 'Stopped.';
+    else { out.innerHTML = (text ? renderMd(text) : '') + `<p class="aierr">${esc(err.message || String(err))}</p>`; meta.textContent = ''; }
+  } finally { aiBusy(false); AI.ctrl = null; }
+}
+/* "Copy for Claude": the same critique via the Claude app (subscription), no API key needed */
+$('#btnCopyFrame').onclick = async () => {
+  if (!state.res || !state.src) return toast('Load an image or start a capture first');
+  grab(1568);
+  const png = new Promise((ok, fail) => gcan.toBlob(b => b ? ok(b) : fail(new Error('encode failed')), 'image/png'));
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    toast('Frame copied. Paste it into Claude, then click 2 · Copy prompt.');
+  } catch (e) { toast('Could not copy the image: ' + e.message); }
+};
+$('#btnCopyPrompt').onclick = async () => {
+  if (!state.res) return toast('Load an image or start a capture first');
+  const note = $('#aiNote').value.trim();
+  const text = AI_SYSTEM + '\n\n---\nThe frame is attached as an image.' +
+    (state.ref ? ' If a second image is attached, it is the reference look; otherwise rely on the reference measurements below.' : '') + '\n\n' +
+    (note ? `Context from the designer: ${note}\n\n` : '') + aiSummary(state.res) +
+    '\n\nCritique this frame\'s use of colour.' + (state.ref ? REF_ASK : '');
+  try { await navigator.clipboard.writeText(text); toast('Prompt copied. Paste it under the image in Claude and send.'); }
+  catch (e) { toast('Could not copy the prompt: ' + e.message); }
+};
+$('#btnAI').onclick = runCritique;
+$('#btnAIStop').onclick = () => AI.ctrl && AI.ctrl.abort();
+$('#btnKey').onclick = () => { const k = $('#keyBox'); k.hidden = !k.hidden; if (!k.hidden) $('#aiKey').focus(); };
+$('#aiKey').placeholder = AI.key ? 'Key saved. Paste a new one to replace it.' : 'sk-ant-…';
+function saveKey() {
+  const v = $('#aiKey').value.trim(); if (!v) return;
+  AI.key = v; $('#aiKey').value = '';
+  store.set('apiKey', $('#aiRemember').checked ? v : '');
+  $('#aiKey').placeholder = 'Key saved. Paste a new one to replace it.'; $('#keyBox').hidden = true; toast('API key set');
+}
+$('#btnKeySave').onclick = saveKey;
+$('#aiKey').addEventListener('keydown', e => { if (e.key === 'Enter') saveKey(); });
+$('#btnKeyClear').onclick = () => { AI.key = ''; store.set('apiKey', ''); $('#aiKey').placeholder = 'sk-ant-…'; toast('Key forgotten'); };
+$('#aiNote').value = store.get('aiNote', '');
+$('#aiNote').addEventListener('change', e => store.set('aiNote', e.target.value));
+
+/* restore the reference from the last session */
+try {
+  const saved = localStorage.getItem('cta.refImg');
+  if (saved) { const im = new Image(); im.onload = () => setRef(im, im.naturalWidth, im.naturalHeight, false); im.src = saved; }
+} catch {}
+
+/* test hook: analyse an image URL (used for automated checks) */
+window.CTA = { loadURL(u) { fetch(u).then(r => r.blob()).then(loadBlob); }, state };
+</script>
+</body>
+</html>
