@@ -63,3 +63,7 @@ Download `index.html` and open it in Chrome or Edge. Some features (window captu
 ## Browser support
 
 Made for current Chrome and Edge. Window capture needs a browser that supports screen sharing.
+
+## Licence
+
+[MIT](LICENSE): free to use, change and share, including commercially, as long as the copyright notice is kept.
