@@ -4,7 +4,7 @@ Scores how well an image, a live screen capture or a video clip follows solid co
 
 **Use it here: https://megapencil.github.io/ColourTheoryChecker/**
 
-It's a single HTML file with no install, no build step and no server. Everything is analysed in your browser; nothing is uploaded unless you ask for an AI critique.
+It's a single HTML file with no install, no build step and no server. Everything is analysed in your browser. Nothing is uploaded unless you ask for an AI critique.
 
 ## Getting a frame in
 
